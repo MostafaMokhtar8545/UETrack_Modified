@@ -38,7 +38,7 @@ class AICDataset(BaseVideoDataset):
             frames_dir = os.path.join(self.frames_root, seq_key)
             expected = meta['n_frames']
             if not os.path.exists(frames_dir) or len(os.listdir(frames_dir)) < expected:
-                print(f"⚠️ Skipping {seq_key} — incomplete frames ({len(os.listdir(frames_dir)) if os.path.exists(frames_dir) else 0}/{expected})")
+                print(f" Skipping {seq_key} — incomplete frames ({len(os.listdir(frames_dir)) if os.path.exists(frames_dir) else 0}/{expected})")
                 continue
 
             sequences.append({
@@ -50,7 +50,7 @@ class AICDataset(BaseVideoDataset):
                 'video_path': meta['video_path'],
                 'annotation_path': meta['annotation_path'],
             })
-        print(f"✅ Loaded {len(sequences)}/255 sequences")
+        print(f" Loaded {len(sequences)}/255 sequences")
         return sequences
 
     def get_name(self):

@@ -91,14 +91,24 @@ settings.aic_frames_path = '/path/to/aic/frames'
 
 ## Training
 
+Before training, download the student and teacher checkpoints into a local `checkpoints/` folder. In a Kaggle notebook cell:
+
+```python
+mkdir -p checkpoints
+wget -c --show-progress -P checkpoints https://huggingface.co/kangben258/UETrack/resolve/main/uetrack/pretrained_models/sutrack_b/SUTRACK_ep0300.pth.tar
+
+wget -c --show-progress -P checkpoints https://huggingface.co/kangben258/UETrack/resolve/main/uetrack/checkpoints/uetrack_small.tar
+```
+
+
 Fine-tune `uetrack_small` with:
 
 ```bash
 python scripts/train.py \
   --train_dataset /path/to/train \
   --val_dataset /path/to/val \
-  --checkpoint /path/to/UETrack_epXXXX.pth.tar \
-  --teacher_checkpoint /path/to/SUTRACK_epXXXX.pth.tar
+  --checkpoint checkpoints/uetrack_small.tar \
+  --teacher_checkpoint checkpoints/SUTRACK_ep0300.pth.tar
 ```
 
 Optional overrides:
@@ -107,8 +117,8 @@ Optional overrides:
 python scripts/train.py \
   --train_dataset /path/to/train \
   --val_dataset /path/to/val \
-  --checkpoint /path/to/UETrack_epXXXX.pth.tar \
-  --teacher_checkpoint /path/to/SUTRACK_epXXXX.pth.tar \
+  --checkpoint checkpoints/uetrack_small.tar \
+  --teacher_checkpoint checkpoints/SUTRACK_ep0300.pth.tar \
   --seed 42 \
   --lr 2e-5 \
   --epochs 140 \

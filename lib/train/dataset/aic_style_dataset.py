@@ -40,7 +40,7 @@ class AICStyleDataset(BaseVideoDataset):
             n = int(len(self.sequence_list) * data_fraction)
             self.sequence_list = self.sequence_list[:n]
 
-        print(f"✅ [AICStyleDataset] Loaded {len(self.sequence_list)} sequences")
+        print(f" [AICStyleDataset] Loaded {len(self.sequence_list)} sequences")
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -55,7 +55,7 @@ class AICStyleDataset(BaseVideoDataset):
 
             ann_path = os.path.join(seq_dir, 'annotation.txt')
             if not os.path.exists(ann_path):
-                print(f"⚠️  [AICStyleDataset] Skipping {seq_name} — no annotation.txt")
+                print(f"  [AICStyleDataset] Skipping {seq_name} — no annotation.txt")
                 continue
 
             # Count expected frames from annotation lines
@@ -66,7 +66,7 @@ class AICStyleDataset(BaseVideoDataset):
             # Verify frames were extracted
             frames_dir = os.path.join(self.frames_root, seq_name)
             if not os.path.exists(frames_dir):
-                print(f"⚠️  [AICStyleDataset] Skipping {seq_name} — frames not extracted "
+                print(f"  [AICStyleDataset] Skipping {seq_name} — frames not extracted "
                       f"(expected at {frames_dir})")
                 continue
 
@@ -74,7 +74,7 @@ class AICStyleDataset(BaseVideoDataset):
                 f for f in os.listdir(frames_dir) if f.endswith('.jpg')
             ])
             if extracted < n_frames:
-                print(f"⚠️  [AICStyleDataset] Skipping {seq_name} — "
+                print(f"  [AICStyleDataset] Skipping {seq_name} — "
                       f"incomplete frames ({extracted}/{n_frames})")
                 continue
 

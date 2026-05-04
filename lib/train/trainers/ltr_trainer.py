@@ -421,12 +421,12 @@ class LTRTrainer_adapt(BaseTrainer):
                 try:
                     self.optimizer.load_state_dict(checkpoint_dict[key])
                 except ValueError:
-                    print('⚠️ Skipping optimizer state — size mismatch, starting fresh')
+                    print(' Skipping optimizer state — size mismatch, starting fresh')
             elif key == 'optimizer_adapt':
                 try:
                     self.optimizer_adapt.load_state_dict(checkpoint_dict[key])
                 except ValueError:
-                    print('⚠️ Skipping optimizer_adapt state — size mismatch, starting fresh')
+                    print(' Skipping optimizer_adapt state — size mismatch, starting fresh')
             else:
                 setattr(self, key, checkpoint_dict[key])
 
@@ -460,7 +460,7 @@ class LTRTrainer_adapt(BaseTrainer):
                 self.lr_scheduler_adapt.last_epoch = self.epoch
                 self.lr_scheduler_adapt._last_lr = saved_lrs_adapt
 
-            # print(f"✅ LR restored: optimizer={saved_lrs}, adapt={saved_lrs_adapt}")
+            # print(f" LR restored: optimizer={saved_lrs}, adapt={saved_lrs_adapt}")
 
             for loader in self.loaders:
                 if isinstance(loader.sampler, DistributedSampler):
@@ -474,9 +474,9 @@ class LTRTrainer_adapt(BaseTrainer):
             torch.set_rng_state(rng_state['torch'])
             if rng_state['torch_cuda'] is not None and torch.cuda.is_available():
                 torch.cuda.set_rng_state_all(rng_state['torch_cuda'])
-            print('✅ RNG state restored')
+            print(' RNG state restored')
         else:
-            print('⚠️ No RNG state in checkpoint — data order will differ on this resume')
+            print(' No RNG state in checkpoint — data order will differ on this resume')
 
         return True
     

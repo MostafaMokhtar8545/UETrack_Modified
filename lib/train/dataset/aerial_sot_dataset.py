@@ -38,7 +38,7 @@ class AerialSOTDataset(BaseVideoDataset):
             n = int(len(self.sequence_list) * data_fraction)
             self.sequence_list = self.sequence_list[:n]
 
-        print(f"✅ [{self._name}] Loaded {len(self.sequence_list)} sequences")
+        print(f" [{self._name}] Loaded {len(self.sequence_list)} sequences")
 
     # ------------------------------------------------------------------
     # Internal helpers
@@ -53,7 +53,7 @@ class AerialSOTDataset(BaseVideoDataset):
 
             ann_path = os.path.join(seq_dir, 'annotation')
             if not os.path.exists(ann_path):
-                print(f"⚠️  [{self._name}] Skipping {seq_name} — no annotation file")
+                print(f"  [{self._name}] Skipping {seq_name} — no annotation file")
                 continue
 
             # Count frames (all .jpg files in the folder)
@@ -62,7 +62,7 @@ class AerialSOTDataset(BaseVideoDataset):
                 if f.lower().endswith('.jpg')
             ])
             if len(frame_files) == 0:
-                print(f"⚠️  [{self._name}] Skipping {seq_name} — no frames found")
+                print(f"  [{self._name}] Skipping {seq_name} — no frames found")
                 continue
 
             sequences.append({
@@ -104,7 +104,7 @@ class AerialSOTDataset(BaseVideoDataset):
 
         # Sanity-check: annotation lines should match frame count
         if len(bboxes) != seq['n_frames']:
-            # print(f"⚠️  [{self._name}] {seq['seq_name']}: "
+            # print(f"  [{self._name}] {seq['seq_name']}: "
             #       f"{len(bboxes)} anno lines vs {seq['n_frames']} frames — using min")
             n = min(len(bboxes), seq['n_frames'])
             bboxes = bboxes[:n]
