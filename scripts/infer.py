@@ -32,7 +32,6 @@ import time
 import random
 import cv2
 import numpy as np
-import subprocess
 
 #  Path setup 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Go up one level from /scripts
@@ -103,34 +102,8 @@ def print_summary(label, n_seqs, auc_scores, prec_scores, mean_fps):
 
 #  I/O helpers
 def step_patch():
-    """Comment out the multimodal vision concatenation lines in fastitpn.py."""
-    target = os.path.join(ROOT, 'lib', 'models', 'uetrack', 'fastitpn.py')
-
-    if not os.path.exists(target):
-        print(f"\n  [WARNING] fastitpn.py not found at {target} — skipping patch")
-        return
-
-    patches = [
-        (
-            r's|            z = torch.cat(\[z, z\], dim=1)|            # z = torch.cat([z, z], dim=1)  # (bn, 3, h, w) → (bn, 6, h, w)|',
-            "template concat patch"
-        ),
-        (
-            r's|            x = torch.cat(\[x, x\], dim=1)|            # x = torch.cat([x, x], dim=1)  # (bn, 3, h, w) → (bn, 6, h, w)\n            pass|',
-            "search concat patch + pass"
-        ),
-    ]
-
-    print("\nApplying patches ")
-    for sed_expr, label in patches:
-        result = subprocess.run(
-            ['sed', '-i', sed_expr, target],
-            capture_output=True, text=True
-        )
-        status = 'patched' if result.returncode == 0 else 'not patched'
-        print(f"  {status} {label}")
-        if result.returncode != 0:
-            print(f"     stderr: {result.stderr.strip()}")
+    """Fast-iTPN handles RGB/RGBRGB channel matching internally."""
+    print("\nFast-iTPN channel guard active; no source patching needed.")
 
 def load_annotation(ann_path):
     """Read annotation file (no extension) — one x y w h bbox per line."""

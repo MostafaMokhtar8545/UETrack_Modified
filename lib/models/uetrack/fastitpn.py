@@ -944,6 +944,18 @@ class Fast_iTPN(nn.Module):
             self.head.weight.data.mul_(init_scale)
             self.head.bias.data.mul_(init_scale)
 
+    def _match_patch_embed_channels(self, x, name):
+        expected_channels = self.patch_embed.proj.in_channels
+        current_channels = x.size(1)
+        if current_channels == expected_channels:
+            return x
+        if current_channels == 3 and expected_channels == 6:
+            return torch.cat([x, x], dim=1)
+        raise RuntimeError(
+            f"{name} has {current_channels} channels, but patch_embed expects "
+            f"{expected_channels} channels."
+        )
+
     def build_blocks(self,
                      depths=[3, 3, 24],
                      dims={'4': 128 // 4, '8': 256, '16': 512},
@@ -1156,9 +1168,8 @@ class Fast_iTPN(nn.Module):
             weighted_background = template_background_token * (1 - z_indicate_mask.unsqueeze(-1))
             z_indicate = weighted_foreground + weighted_background
 
-        if self.multi_modal_vision:
-            z = torch.cat([z, z], dim=1)  # (bn, 3, h, w) → (bn, 6, h, w)
-            x = torch.cat([x, x], dim=1)  # (bn, 3, h, w) → (bn, 6, h, w)
+        z = self._match_patch_embed_channels(z, "template")
+        x = self._match_patch_embed_channels(x, "search")
         z = self.patch_embed(z)
         x = self.patch_embed(x)
         # forward stage1&2
@@ -1360,5 +1371,4 @@ def fastitpnt_layer6(pretrained=False, pos_type="interpolate", pretrain_type="",
         checkpoint = torch.load(pretrain_type, map_location="cpu", weights_only=False)
         load_pretrained(model,checkpoint,pos_type,patchembed_init)
     return model
-
 

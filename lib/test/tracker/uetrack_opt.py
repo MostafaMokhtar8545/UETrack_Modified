@@ -296,8 +296,8 @@ class uetrack_opt(UETrack):
             if (self.frame_id % self.update_intervals == 0) and (conf_score > self.update_threshold) and not self.temporal_state['currently_lost']:
                 z_patch_arr, temp_resize_factor = sample_target(image, self.state, self.params.template_factor, output_sz=self.params.template_size)
                 template = self.preprocessor.process(z_patch_arr)
-                # if self.multi_modal_vision and (template.size(1) == 3):
-                #     template = torch.cat((template, template), axis=1)
+                if self.multi_modal_vision and (template.size(1) == 3):
+                    template = torch.cat((template, template), axis=1)
                 self.template_list.append(template)
                 if len(self.template_list) > self.num_template:
                     self.template_list.pop(1)
@@ -324,8 +324,8 @@ class uetrack_opt(UETrack):
             image, self.state, search_factor, output_sz=self.params.search_size
         )
         search = self.preprocessor.process(x_patch_arr)
-        # if self.multi_modal_vision and (search.size(1) == 3):
-        #     search = torch.cat((search, search), axis=1)
+        if self.multi_modal_vision and (search.size(1) == 3):
+            search = torch.cat((search, search), axis=1)
         search_list = [search]
 
         with torch.no_grad():
