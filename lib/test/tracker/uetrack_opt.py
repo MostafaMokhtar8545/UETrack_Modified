@@ -20,61 +20,92 @@ class uetrack_opt(UETrack):
     to prevent resolution and padding degradation.
     """
 
+    _FLAG_CONFIG_TO_ATTR = {
+        'USE_SUBPIXEL': 'use_subpixel',
+        'USE_EMA': 'use_ema',
+        'USE_TTA': 'use_tta',
+        'USE_ADAPTIVE_WINDOW': 'use_adaptive_window',
+        'USE_SEARCH_RESCUE': 'use_search_rescue',
+    }
+
+    _PARAM_CONFIG_TO_ATTR = {
+        'FORCE_ZERO': '_eval_force_zero',
+        'LOST_EXPORT_BBOX': 'lost_export_bbox',
+        'INIT_HIST_MAX_CONF': 'init_hist_max_conf',
+        'INIT_DYNAMIC_EXPANSION': 'init_dynamic_expansion',
+        'PSR_REL_THRESH': '_eval_psr_rel_thresh',
+        'PSR_ABS_MIN': '_eval_psr_abs_min',
+        'PSR_RECOVERY_GAP': '_eval_recovery_gap',
+        'PSR_RECOVERY_FACTOR_MAX': 'psr_recovery_factor_max',
+        'PSR_ALPHA': '_eval_alpha_psr',
+        'PSR_RECOVERY_BLEND': 'psr_recovery_blend',
+        'PSR_LOST_ALPHA_LEAK': 'psr_lost_alpha_leak',
+        'PSR_EPS': 'psr_eps',
+        'EMA_ALPHA_BASE': 'ema_alpha_base',
+        'EMA_GATE_AREA_MAX': 'ema_gate_area_max',
+        'EMA_GATE_AREA_MIN': 'ema_gate_area_min',
+        'EMA_CONF_ALPHA_GAIN': 'ema_conf_alpha_gain',
+        'EMA_ALPHA_MAX': 'ema_alpha_max',
+        'HIST_CONF_DECAY': 'hist_conf_decay',
+        'TTA_CONF_THRESH': 'tta_conf_thresh',
+        'TTA_SCALE_STEP': 'tta_scale_step',
+        'SR_EXPANSION_STEP': 'sr_expansion_step',
+        'SR_PATIENCE_FRAMES': 'sr_patience_frames',
+        'SR_WAIT_EXPANSION': 'sr_wait_expansion',
+        'SR_DISTRACTOR_RATIO': 'sr_distractor_ratio',
+        'SR_DISTRACTOR_HALT': 'sr_distractor_halt',
+        'SR_DISTRACTOR_POOL_KERNEL': 'sr_distractor_pool_kernel',
+        'SR_SHRINK_STEP': 'sr_shrink_step',
+        'SR_MAX_EXPANSION': 'sr_max_expansion',
+        'SR_MIN_EXPANSION': 'sr_min_expansion',
+        'SR_MIN_NETWORK_PIXELS': 'sr_min_network_pixels',
+        'SR_RECOVERY_STEP': 'sr_recovery_step',
+        'SR_VELOCITY_ALPHA': 'sr_velocity_alpha',
+        'SR_MOTION_WAIT_FRAMES': 'sr_motion_wait_frames',
+        'SR_EPS': 'sr_eps',
+        'ADAPTIVE_WINDOW_GAMMA_MIN': 'adaptive_window_gamma_min',
+        'WINDOW_PENALTY': 'window_penalty',
+        'SUBPIXEL_LOG_EPS': 'subpixel_log_eps',
+        'SUBPIXEL_DET_EPS': 'subpixel_det_eps',
+        'SUBPIXEL_MAX_SHIFT': 'subpixel_max_shift',
+    }
+
     def __init__(self, params, dataset_name):
         super(uetrack_opt, self).__init__(params, dataset_name)
 
         # Best trial: #9 | Robust Score: 0.4798 | CFR: 0
         # UETrack-Small-distilled-opt Phase 4 — submitted to Public LB
 
-        self.opt_flags = getattr(self.params, 'opt_flags', {
-            'use_subpixel':        False,
-            'use_ema':             True,
-            'use_tta':             False,
-            'use_adaptive_window': False,
-            'use_search_rescue':   True,
-        })
-
-        # Core
-        if not hasattr(self.params, '_eval_force_zero'):
-            setattr(self.params, '_eval_force_zero', True)
-
-        # PSR lost / recovery
-        if not hasattr(self.params, '_eval_psr_rel_thresh'):
-            setattr(self.params, '_eval_psr_rel_thresh', 0.1123)
-        if not hasattr(self.params, '_eval_psr_abs_min'):
-            setattr(self.params, '_eval_psr_abs_min', 5.4702)
-        if not hasattr(self.params, '_eval_recovery_gap'):
-            setattr(self.params, '_eval_recovery_gap', 0.3796)
-        if not hasattr(self.params, '_eval_alpha_psr'):
-            setattr(self.params, '_eval_alpha_psr', 0.2201)
-
-        # EMA
-        if not hasattr(self.params, 'ema_alpha_base'):
-            setattr(self.params, 'ema_alpha_base', 0.1469)
-        if not hasattr(self.params, 'ema_gate_area_max'):
-            setattr(self.params, 'ema_gate_area_max', 2.0601)
-        if not hasattr(self.params, 'ema_gate_area_min'):
-            setattr(self.params, 'ema_gate_area_min', 0.4035)
-
-        # Search & Rescue
-        if not hasattr(self.params, 'sr_expansion_step'):
-            setattr(self.params, 'sr_expansion_step', 0.2247)
-        if not hasattr(self.params, 'sr_patience_frames'):
-            setattr(self.params, 'sr_patience_frames', 22)
-        if not hasattr(self.params, 'sr_wait_expansion'):
-            setattr(self.params, 'sr_wait_expansion', 1.6165)
+        self._apply_opt_config()
 
         self.temporal_state = {
-            'hist_max_conf': 1.0,
+            'hist_max_conf': self.params.init_hist_max_conf,
             'hist_psr': None,
             'w_ema': 0.0,
             'h_ema': 0.0,
             'ema_velocity': (0.0, 0.0),
             'inst_velocity': (0.0, 0.0),
             'lost_count': 0,
-            'dynamic_expansion': 1.0,
+            'dynamic_expansion': self.params.init_dynamic_expansion,
             'currently_lost': False
         }
+
+    def _apply_opt_config(self):
+        opt_cfg = self.cfg.TEST.OPT
+        flags_cfg = opt_cfg.FLAGS
+
+        self.opt_flags = {
+            attr_name: getattr(flags_cfg, cfg_name)
+            for cfg_name, attr_name in self._FLAG_CONFIG_TO_ATTR.items()
+        }
+
+        param_flags = getattr(self.params, 'opt_flags', None)
+        if param_flags:
+            self.opt_flags.update(param_flags)
+
+        for cfg_name, attr_name in self._PARAM_CONFIG_TO_ATTR.items():
+            if not hasattr(self.params, attr_name):
+                setattr(self.params, attr_name, getattr(opt_cfg, cfg_name))
 
     def initialize(self, image, info: dict):
         result = super(uetrack_opt, self).initialize(image, info)
@@ -83,10 +114,10 @@ class uetrack_opt(UETrack):
         self.temporal_state['h_ema'] = self.state[3]
         self.temporal_state['ema_velocity'] = (0.0, 0.0)
         self.temporal_state['inst_velocity'] = (0.0, 0.0)
-        self.temporal_state['hist_max_conf'] = 1.0
+        self.temporal_state['hist_max_conf'] = self.params.init_hist_max_conf
         self.temporal_state['hist_psr'] = None
         self.temporal_state['lost_count'] = 0
-        self.temporal_state['dynamic_expansion'] = 1.0
+        self.temporal_state['dynamic_expansion'] = self.params.init_dynamic_expansion
         self.temporal_state['currently_lost'] = False
 
         return result
@@ -106,15 +137,15 @@ class uetrack_opt(UETrack):
         flat_map = pred_score_map.view(-1)
         mean_val = torch.mean(flat_map).item()
         std_val = torch.std(flat_map).item()
-        internal_psr = (max_conf - mean_val) / (std_val + 1e-7)
+        internal_psr = (max_conf - mean_val) / (std_val + self.params.psr_eps)
 
         if self.temporal_state['hist_psr'] is None:
             self.temporal_state['hist_psr'] = internal_psr
 
-        drop_factor = getattr(self.params, '_eval_psr_rel_thresh', 0.45)
-        recovery_gap = getattr(self.params, '_eval_recovery_gap', 0.15)
-        recovery_factor = min(1.0, drop_factor + recovery_gap)
-        abs_min = getattr(self.params, '_eval_psr_abs_min', 3.5)
+        drop_factor = self.params._eval_psr_rel_thresh
+        recovery_gap = self.params._eval_recovery_gap
+        recovery_factor = min(self.params.psr_recovery_factor_max, drop_factor + recovery_gap)
+        abs_min = self.params._eval_psr_abs_min
 
         drop_threshold = self.temporal_state['hist_psr'] * drop_factor
         recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
@@ -126,19 +157,26 @@ class uetrack_opt(UETrack):
                 self.temporal_state['currently_lost'] = True
                 export_force_zero = True
             else:
-                alpha_psr = getattr(self.params, '_eval_alpha_psr', 0.05)
-                self.temporal_state['hist_psr'] = (1.0 - alpha_psr) * self.temporal_state['hist_psr'] + alpha_psr * internal_psr
+                alpha_psr = self.params._eval_alpha_psr
+                self.temporal_state['hist_psr'] = (
+                    (1.0 - alpha_psr) * self.temporal_state['hist_psr']
+                    + alpha_psr * internal_psr
+                )
         else:
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['currently_lost'] = False
-                self.temporal_state['hist_psr'] = 0.70 * self.temporal_state['hist_psr'] + 0.30 * internal_psr
+                recovery_blend = self.params.psr_recovery_blend
+                self.temporal_state['hist_psr'] = (
+                    (1.0 - recovery_blend) * self.temporal_state['hist_psr']
+                    + recovery_blend * internal_psr
+                )
             else:
                 export_force_zero = True
-                alpha_leak = 0.005
+                alpha_leak = self.params.psr_lost_alpha_leak
                 self.temporal_state['hist_psr'] = (1.0 - alpha_leak) * self.temporal_state['hist_psr'] + alpha_leak * internal_psr
 
         # [EXP A] Test-Time Augmentation
-        tta_thresh = getattr(self.params, 'tta_conf_thresh', 0.6)
+        tta_thresh = self.params.tta_conf_thresh
         if self.opt_flags.get('use_tta', False) and max_conf < tta_thresh:
             pred_score_map = self._conditional_tta(image, pred_score_map, current_expansion)
             max_conf = torch.max(pred_score_map).item()
@@ -201,31 +239,34 @@ class uetrack_opt(UETrack):
             if self.temporal_state['currently_lost']:
                 self.temporal_state['lost_count'] += 1
 
-                if self.temporal_state['lost_count'] >= 2:
+                if self.temporal_state['lost_count'] >= self.params.sr_motion_wait_frames:
                     smooth_vx, smooth_vy = self.temporal_state['ema_velocity']
                     self.state[0] += smooth_vx
                     self.state[1] += smooth_vy
                     self.state = clip_box(self.state, H, W, margin=10)
 
-                distractor_count = self._count_distractors(pred_score_map, threshold_ratio=getattr(self.params, 'sr_distractor_ratio', 0.5))
-                patience = getattr(self.params, 'sr_patience_frames', 15)
+                distractor_count = self._count_distractors(
+                    pred_score_map,
+                    threshold_ratio=self.params.sr_distractor_ratio,
+                )
+                patience = self.params.sr_patience_frames
 
-                if distractor_count > 0 and getattr(self.params, 'sr_distractor_halt', True):
+                if distractor_count > 0 and self.params.sr_distractor_halt:
                     expansion_step = 0.0
                 elif self.temporal_state['lost_count'] > patience:
-                    expansion_step = -0.05
+                    expansion_step = -self.params.sr_shrink_step
                 else:
-                    expansion_step = getattr(self.params, 'sr_expansion_step', 0.15)
+                    expansion_step = self.params.sr_expansion_step
 
-                optuna_max = getattr(self.params, 'sr_max_expansion', 2.0)
-                min_network_pixels = getattr(self.params, 'sr_min_network_pixels', 16.0)
+                optuna_max = self.params.sr_max_expansion
+                min_network_pixels = self.params.sr_min_network_pixels
                 net_target_size = self.params.search_size / self.params.search_factor
                 res_cap = net_target_size / min_network_pixels
                 current_search_px = max(self.temporal_state['w_ema'], self.temporal_state['h_ema']) * self.params.search_factor
-                screen_cap = max(H, W) / (current_search_px + 1e-5)
+                screen_cap = max(H, W) / (current_search_px + self.params.sr_eps)
 
                 smart_cap = min(optuna_max, res_cap, screen_cap)
-                safe_wait_size = getattr(self.params, 'sr_wait_expansion', 1.25)
+                safe_wait_size = self.params.sr_wait_expansion
 
                 new_expansion = current_expansion + expansion_step
                 if expansion_step < 0:
@@ -238,9 +279,12 @@ class uetrack_opt(UETrack):
             else:
                 self.temporal_state['lost_count'] = 0
                 current_exp = self.temporal_state['dynamic_expansion']
-                self.temporal_state['dynamic_expansion'] = max(1.0, current_exp - 0.20)
+                self.temporal_state['dynamic_expansion'] = max(
+                    self.params.sr_min_expansion,
+                    current_exp - self.params.sr_recovery_step,
+                )
 
-                alpha_v = getattr(self.params, 'sr_velocity_alpha', 0.2)
+                alpha_v = self.params.sr_velocity_alpha
                 old_vx, old_vy = self.temporal_state['ema_velocity']
                 self.temporal_state['ema_velocity'] = (
                     alpha_v * inst_vx + (1.0 - alpha_v) * old_vx,
@@ -267,8 +311,8 @@ class uetrack_opt(UETrack):
 
         export_state = self.state.copy() if isinstance(self.state, list) else list(self.state)
 
-        if getattr(self.params, '_eval_force_zero', False) and export_force_zero:
-            export_state = [0.0, 0.0, 0.0, 0.0]
+        if self.params._eval_force_zero and export_force_zero:
+            export_state = list(self.params.lost_export_bbox)
 
         return {"target_bbox": export_state, "best_score": conf_score}
 
@@ -294,7 +338,8 @@ class uetrack_opt(UETrack):
 
         return out_dict, resize_factor, x_patch_arr
 
-    def _count_distractors(self, score_map, threshold_ratio=0.5):
+    def _count_distractors(self, score_map, threshold_ratio=None):
+        threshold_ratio = self.params.sr_distractor_ratio if threshold_ratio is None else threshold_ratio
         b, n = score_map.shape[:2]
         if score_map.dim() == 2:
             size = int(math.sqrt(n))
@@ -306,7 +351,8 @@ class uetrack_opt(UETrack):
         else:
             map_2d = score_map
 
-        local_max = F.max_pool2d(map_2d, kernel_size=3, stride=1, padding=1)
+        kernel_size = self.params.sr_distractor_pool_kernel
+        local_max = F.max_pool2d(map_2d, kernel_size=kernel_size, stride=1, padding=kernel_size // 2)
         peak_mask = (local_max == map_2d)
         global_max = torch.max(map_2d)
         strength_mask = (map_2d >= (global_max * threshold_ratio))
@@ -336,7 +382,8 @@ class uetrack_opt(UETrack):
 
         return pred_boxes
 
-    def _taylor_shift(self, heatmap, max_idx, epsilon=1e-9):
+    def _taylor_shift(self, heatmap, max_idx, epsilon=None):
+        epsilon = self.params.subpixel_log_eps if epsilon is None else epsilon
         H, W = heatmap.shape[-2:]
         x, y = max_idx
         if x <= 0 or x >= W - 1 or y <= 0 or y >= H - 1:
@@ -356,19 +403,19 @@ class uetrack_opt(UETrack):
         Hessian = torch.tensor([[dxx, dxy], [dxy, dyy]], device=heatmap.device)
         det = (dxx * dyy) - (dxy * dxy)
 
-        if torch.abs(det) < 1e-6:
+        if torch.abs(det) < self.params.subpixel_det_eps:
             return torch.zeros(2, device=heatmap.device)
 
         try:
             H_inv = torch.linalg.inv(Hessian)
             delta = -torch.matmul(H_inv, grad).squeeze()
-            return torch.clamp(delta, min=-0.5, max=0.5)
+            return torch.clamp(delta, min=-self.params.subpixel_max_shift, max=self.params.subpixel_max_shift)
         except RuntimeError:
             return torch.zeros(2, device=heatmap.device)
 
     def _adaptive_ema_scale(self, obs_w, obs_h, conf_score, internal_psr):
         hist_conf = self.temporal_state.get('hist_max_conf', 1.0)
-        self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * 0.99)
+        self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * self.params.hist_conf_decay)
 
         freeze_memory = False
 
@@ -379,17 +426,17 @@ class uetrack_opt(UETrack):
         prev_area = prev_w * prev_h
         obs_area = obs_w * obs_h
 
-        area_ratio = obs_area / (prev_area + 1e-5)
-        gate_area_max = getattr(self.params, 'ema_gate_area_max', 1.40)
-        gate_area_min = getattr(self.params, 'ema_gate_area_min', 0.60)
+        area_ratio = obs_area / (prev_area + self.params.sr_eps)
+        gate_area_max = self.params.ema_gate_area_max
+        gate_area_min = self.params.ema_gate_area_min
         if area_ratio > gate_area_max or area_ratio < gate_area_min:
             freeze_memory = True
 
         if freeze_memory:
             return prev_w, prev_h
 
-        alpha = getattr(self.params, 'ema_alpha_base', 0.4) + (1.0 - conf_score) * 0.5
-        alpha = max(0.0, min(alpha, 0.95))
+        alpha = self.params.ema_alpha_base + (1.0 - conf_score) * self.params.ema_conf_alpha_gain
+        alpha = max(0.0, min(alpha, self.params.ema_alpha_max))
 
         w_smooth = alpha * prev_w + (1.0 - alpha) * obs_w
         h_smooth = alpha * prev_h + (1.0 - alpha) * obs_h
@@ -400,7 +447,7 @@ class uetrack_opt(UETrack):
         return w_smooth, h_smooth
 
     def _conditional_tta(self, image, base_heatmap, current_expansion):
-        step = getattr(self.params, 'tta_scale_step', 0.05)
+        step = self.params.tta_scale_step
         out_down, _, _ = self._forward_pass_local(image, scale_factor=current_expansion * (1.0 - step))
         out_up, _, _ = self._forward_pass_local(image, scale_factor=current_expansion * (1.0 + step))
 
@@ -419,16 +466,22 @@ class uetrack_opt(UETrack):
 
     def _apply_adaptive_window(self, heatmap):
         current_max = torch.max(heatmap).item()
-        self.temporal_state['hist_max_conf'] = max(current_max, self.temporal_state['hist_max_conf'] * 0.99)
+        self.temporal_state['hist_max_conf'] = max(
+            current_max,
+            self.temporal_state['hist_max_conf'] * self.params.hist_conf_decay,
+        )
 
-        gamma = max(0.3, current_max / (self.temporal_state['hist_max_conf'] + 1e-5))
+        gamma = max(
+            self.params.adaptive_window_gamma_min,
+            current_max / (self.temporal_state['hist_max_conf'] + self.params.sr_eps),
+        )
         adaptive_window = torch.pow(self.output_window, gamma)
 
         current_search_px = max(self.temporal_state['w_ema'], self.temporal_state['h_ema']) * self.params.search_factor
 
         feature_dim = self.params.search_size / self.cfg.MODEL.ENCODER.STRIDE
 
-        scale_ratio = feature_dim / (current_search_px + 1e-5)
+        scale_ratio = feature_dim / (current_search_px + self.params.sr_eps)
         vx, vy = self.temporal_state['inst_velocity']
         shift_x = int(round(vx * scale_ratio))
         shift_y = int(round(vy * scale_ratio))
@@ -436,7 +489,7 @@ class uetrack_opt(UETrack):
         if shift_x != 0 or shift_y != 0:
             adaptive_window = torch.roll(adaptive_window, shifts=(shift_y, shift_x), dims=(0, 1))
 
-        penalty_factor = getattr(self.params, 'window_penalty', 0.5)
+        penalty_factor = self.params.window_penalty
         return (1.0 - penalty_factor) * heatmap + penalty_factor * adaptive_window
 
 
