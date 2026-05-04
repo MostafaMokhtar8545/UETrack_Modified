@@ -101,8 +101,8 @@ class UETrack(BaseTracker):
         z_patch_arr, resize_factor = sample_target(image, info['init_bbox'], self.params.template_factor,
                                        output_sz=self.params.template_size)
         template = self.preprocessor.process(z_patch_arr)
-        # if self.multi_modal_vision and (template.size(1) == 3):
-        #     template = torch.cat((template, template), axis=1)
+        if self.multi_modal_vision and (template.size(1) == 3):
+            template = torch.cat((template, template), axis=1)
         self.template_list = [template] * self.num_template
 
         self.state = info['init_bbox']
@@ -134,8 +134,8 @@ class UETrack(BaseTracker):
         x_patch_arr, resize_factor = sample_target(image, self.state, self.params.search_factor,
                                                    output_sz=self.params.search_size)  # (x1, y1, w, h)
         search = self.preprocessor.process(x_patch_arr)
-        # if self.multi_modal_vision and (search.size(1) == 3):
-        #     search = torch.cat((search, search), axis=1)
+        if self.multi_modal_vision and (search.size(1) == 3):
+            search = torch.cat((search, search), axis=1)
         search_list = [search]
         # run the encoder
         with torch.no_grad():
