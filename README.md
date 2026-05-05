@@ -91,41 +91,83 @@ settings.aic_frames_path = '/path/to/aic/frames'
 
 ## Training
 
-Before training, download the student and teacher checkpoints into a local `checkpoints/` folder. In a Kaggle notebook cell:
+### Checkpoints
 
-```python
-mkdir -p checkpoints
-wget -c --show-progress -P checkpoints https://huggingface.co/kangben258/UETrack/resolve/main/uetrack/pretrained_models/sutrack_b/SUTRACK_ep0300.pth.tar
+All checkpoints are hosted on [Hugging Face](https://huggingface.co/mostafaMKH/UETrack/tree/main/checkpoints).
+Download them into a `checkpoints/` folder in the repo root before training.
 
-wget -c --show-progress -P checkpoints https://huggingface.co/kangben258/UETrack/resolve/main/uetrack/checkpoints/uetrack_small.tar
+**For training**, you need the student and teacher checkpoints:
+
+```bash
+wget --show-progress -q -P checkpoints \
+  https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_pretrained.pth.tar
+
+wget --show-progress -q -P checkpoints \
+  https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/sutrack_base.pth.tar
 ```
 
+**For inference only**, download the final fine-tuned checkpoint:
 
-Fine-tune `uetrack_small` with:
+```bash
+wget --show-progress -q -P checkpoints \
+  https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_slim.pth.tar
+```
+
+Checkpoints will be saved under `checkpoints/` in the repo root:
+
+```text
+checkpoints/
+  uetrack_small_pretrained.pth.tar   # student — starting point for fine-tuning
+  sutrack_base.pth.tar               # teacher — used during distillation
+  uetrack_small_slim.pth.tar         # final fine-tuned checkpoint — use for inference
+```
+
+### Simple Mode
+
+Fine-tune on a single dataset. This is the recommended mode if you are bringing your own data:
 
 ```bash
 python scripts/train.py \
   --train_dataset /path/to/train \
-  --val_dataset /path/to/val \
-  --checkpoint checkpoints/uetrack_small.tar \
-  --teacher_checkpoint checkpoints/SUTRACK_ep0300.pth.tar
+  --val_dataset   /path/to/val \
+  --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
+  --teacher_checkpoint checkpoints/sutrack_base.pth.tar
 ```
 
-Optional overrides:
+### Reproduce Mode
+
+To reproduce the exact training checkpoint using all 5 dataset partitions and the original sampling ratios, pass `--reproduce` along with the path to each partition:
+
+```bash
+python scripts/train.py \
+  --reproduce \
+  --val_dataset        /path/to/val \
+  --checkpoint         checkpoints/uetrack_small_pretrained.pth.tar \
+  --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+  --p1     /path/to/mtc_aerial_sot_p1 \
+  --p2     /path/to/mtc_aerial_sot_p2 \
+  --p3     /path/to/mtc_aerial_sot_p3 \
+  --p4     /path/to/mtc_aerial_sot_p4 \
+  --frames /path/to/aerial_sot_frames
+```
+
+In reproduce mode the YAML dataset list and sampling ratios are left untouched. In simple mode they are collapsed to the single dataset you provide.
+
+### Optional Overrides
+
+Both modes accept the following flags to override training hyperparameters:
 
 ```bash
 python scripts/train.py \
   --train_dataset /path/to/train \
-  --val_dataset /path/to/val \
-  --checkpoint checkpoints/uetrack_small.tar \
-  --teacher_checkpoint checkpoints/SUTRACK_ep0300.pth.tar \
-  --seed 42 \
-  --lr 2e-5 \
-  --epochs 140 \
+  --val_dataset   /path/to/val \
+  --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
+  --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+  --seed       42 \
+  --lr         2e-5 \
+  --epochs     140 \
   --batch_size 16
 ```
-
-The script stages checkpoints into the repo-style training layout, patches `local.py` with the train/validation paths, updates `experiments/uetrack/uetrack_small.yaml`, and launches `lib/train/run_training.py`.
 
 Training outputs are written under:
 
@@ -156,7 +198,7 @@ Examples:
 python scripts/infer.py \
   --mode frames-eval \
   --dataset /path/to/val_frames \
-  --checkpoint /path/to/UETrack_epXXXX.pth.tar \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
   --save_results ./results/frames_eval
 ```
 
@@ -165,7 +207,7 @@ python scripts/infer.py \
   --mode manifest-test \
   --dataset /path/to/aic/root \
   --manifest /path/to/aic/root/manifest.json \
-  --checkpoint /path/to/UETrack_epXXXX.pth.tar \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
   --save_results ./results/public_lb \
   --output_csv submission.csv
 ```
@@ -177,49 +219,10 @@ python scripts/infer.py \
   --mode manifest-test \
   --dataset /path/to/aic/root \
   --manifest /path/to/aic/root/manifest.json \
-  --checkpoint /path/to/UETrack_epXXXX.pth.tar \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
   --tracker_name uetrack_opt \
   --tracker_param uetrack_small \
   --output_csv submission.csv
-```
-
-## Benchmark Evaluation
-
-Use `tracking/test.py` for repo-style evaluation datasets:
-
-```bash
-python tracking/test.py uetrack uetrack_small --dataset_name aic --threads 2
-python tracking/analysis_results.py
-```
-
-Use the optimized tracker with `--use_opt`:
-
-```bash
-python tracking/test.py uetrack uetrack_small --dataset_name aic --threads 2 --use_opt
-python tracking/analysis_results.py
-```
-
-`--use_opt` rewrites `uetrack` to `uetrack_opt`, so this is equivalent to:
-
-```bash
-python tracking/test.py uetrack_opt uetrack_small --dataset_name aic --threads 2
-```
-
-Other registered evaluation dataset names include:
-
-```text
-uav
-nfs
-lasot
-lasot_extension_subset
-trackingnet
-got10k_test
-got10k_val
-otb99_lang
-tnl2k
-aerial_sot_ds1
-aerial_sot_ds2
-aicstyle_ds3
 ```
 
 ## Optimized Tracker
