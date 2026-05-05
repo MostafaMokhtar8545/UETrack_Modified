@@ -556,4 +556,3 @@ Output:
 ```text
 slim_model/uetrack_small_slim.pth.tar
 ```
-```
