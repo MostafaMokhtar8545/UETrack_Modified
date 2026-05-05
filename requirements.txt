@@ -4,6 +4,7 @@ easydict
 cython
 opencv-python-headless
 pandas
+matplotlib
 tqdm
 pycocotools
 jpeg4py

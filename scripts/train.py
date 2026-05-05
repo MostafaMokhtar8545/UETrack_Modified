@@ -176,11 +176,9 @@ def patch_local_file(val_dataset, reproduce=False,
     with open(LOCAL_TRAIN_PATH, 'r') as f:
         content = f.read()
 
-    anchor = "        self.lasot_dir = '/kaggle/working/UETrack/data/lasot'"
-
     if reproduce:
         injection = (
-            f"        self.lasot_dir = '/kaggle/working/UETrack/data/lasot'\n"
+            f"        self.lasot_dir = '{os.path.abspath(p1)}'\n"
             f"        self.mtc_sot_p1_path     = '{os.path.abspath(p1)}'\n"
             f"        self.mtc_sot_p2_path     = '{os.path.abspath(p2)}'\n"
             f"        self.mtc_sot_p3_path     = '{os.path.abspath(p3)}'\n"
@@ -190,16 +188,21 @@ def patch_local_file(val_dataset, reproduce=False,
         )
     else:
         injection = (
-            f"        self.lasot_dir = '/kaggle/working/UETrack/data/lasot'\n"
+            f"        self.lasot_dir = '{os.path.abspath(train_dataset)}'\n"
             f"        self.mtc_sot_p1_path     = '{os.path.abspath(train_dataset)}'\n"
             f"        self.aerial_sot_val_path = '{os.path.abspath(val_dataset)}'\n"
         )
 
-    new_content = content.replace(anchor, injection)
+    new_content, count = re.subn(
+        r"(?m)^        self\.lasot_dir = .*$",
+        injection.rstrip(),
+        content,
+        count=1,
+    )
 
-    if new_content == content:
-        print('Warning: anchor line not found in local.py — patching skipped.')
-        print('Check LOCAL_TRAIN_PATH and the lasot_dir anchor in local.py.')
+    if count == 0:
+        print('Warning: self.lasot_dir line not found in local.py — patching skipped.')
+        print('Check LOCAL_TRAIN_PATH and generated local.py.')
     else:
         with open(LOCAL_TRAIN_PATH, 'w') as f:
             f.write(new_content)

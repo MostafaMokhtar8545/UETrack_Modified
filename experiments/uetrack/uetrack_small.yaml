@@ -25,16 +25,8 @@ DATA:
   TRAIN:
     DATASETS_NAME:
     - MTC_SOT_P1
-    - MTC_SOT_P2
-    - MTC_SOT_FRAMES
-    - MTC_SOT_P3
-    - MTC_SOT_P4
     DATASETS_RATIO:
-      - 3
-      - 2
-      - 3
       - 1
-      - 2
     SAMPLE_PER_EPOCH: 20000        # Reduced from 100000 — fine-tuning needs fewer steps per epoch
   VAL:
     DATASETS_NAME:
@@ -102,7 +94,7 @@ TRAIN:
   KD_WEIGHT: 5.0
   FEAT_WEIGHT: 0.002
   FEAT_HEAD_WEIGHT: 1.0
-  TEACHER_PATH: "/kaggle/working/uetrack_finetune/checkpoints/train/sutrack/sutrack_t224/SUTRACK_ep0180.pth.tar"
+  TEACHER_PATH: "/workspace/uetrack_finetune/checkpoints/train/sutrack/sutrack_t224/SUTRACK_ep0000.pth.tar"
   GIOU_WEIGHT: 2.0
   L1_WEIGHT: 5.0
   CE_WEIGHT: 1.0

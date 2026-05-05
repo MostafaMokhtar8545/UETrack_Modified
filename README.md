@@ -1,8 +1,8 @@
-# UETrack AIC Fork
+# UETrack AIC 
 
-This repository is a trimmed UETrack workspace for AIC/aerial single-object tracking experiments. It keeps the UETrack model code, CLIP/text pathway, the `uetrack_small` experiment config, and adds convenience scripts for setup, fine-tuning, inference, checkpoint slimming, Docker usage, and an optional optimized tracker.
+This repository is a trimmed UETrack workspace for AIC/aerial RGB  single-object tracking experiments. It keeps the UETrack model code, CLIP/text pathway, the `uetrack_small` experiment config, and adds convenience scripts for setup, fine-tuning, inference, checkpoint slimming, Docker usage, and infernce optimization pipeline.
 
-The original project is:
+The original repo is:
 
 > [UETrack: A Unified and Efficient Framework for Single Object Tracking](https://arxiv.org/abs/2603.01412), CVPR 2026.
 
@@ -63,13 +63,11 @@ data/                 # datasets, mounted to /data in Docker
 checkpoints/          # downloaded model checkpoints
 results/              # inference outputs
 uetrack_finetune/     # training outputs
-slim_model/           # output from scripts/slim.py
+slim_model/           # output from scripts/slim.py (This is the final submitted model)
 test/tracking_results/
 lib/train/admin/local.py
 lib/test/evaluation/local.py
 ```
-
-The old root-level `train.py`, `infer.py`, and `slim.py` were moved into `scripts/`. The old RGB-D/RGB-T/RGB-E workspace launchers and the `uetrack_base` / `uetrack_tiny` configs are no longer part of this trimmed tree.
 
 ## Setup Options
 
@@ -97,6 +95,25 @@ docker compose run --rm uetrack
 ./checkpoints:/workspace/checkpoints
 ./results:/workspace/results
 ./uetrack_finetune:/workspace/uetrack_finetune
+```
+
+If you add a second mount for the same container path, such as another `:/data` entry,
+Docker uses the later mount in `docker-compose.yml`.
+
+The container runs as your host user by default (`${UID:-1000}:${GID:-1000}`), so mounted
+output folders must be writable by that user. Before training, create the common folders:
+
+```bash
+mkdir -p data checkpoints results uetrack_finetune
+```
+
+If training fails with `PermissionError: [Errno 13] Permission denied:
+'/workspace/uetrack_finetune/checkpoints'`, fix the mounted folder ownership from a
+one-off root container:
+
+```bash
+docker compose run --rm --user root uetrack \
+  chown -R "$(id -u):$(id -g)" /workspace/results /workspace/uetrack_finetune /workspace/data
 ```
 
 Inside the container, run commands from `/workspace`. Every container start regenerates:
@@ -146,6 +163,34 @@ export PYTHONPATH=/path/to/UETrack:$PYTHONPATH
 ```
 
 ## Data Format
+
+### Dataset Sources
+
+The training data combines the provided MTC aerial SOT dataset partitions with
+our own annotated dataset. The validation data uses the final aerial SOT
+validation split.
+
+Training datasets:
+
+- `esraakhaled299/mtc-aerial-sot-training-p1`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/mtc-aerial-sot-training-p1)
+- `esraakhaled299/mtc-aerial-sot-training-p2`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/mtc-aerial-sot-training-p2)
+- `esraakhaled299/mtc-aerial-sot-training-p3`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/mtc-aerial-sot-training-p3)
+- `esraakhaled299/mtc-aerial-sot-training-p4`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/mtc-aerial-sot-training-p4)
+- `esraakhaled299/aerial-sot-training-frames`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/aerial-sot-training-frames)
+
+Validation dataset:
+
+- `esraakhaled299/aerial-sot-validation-final`: [Kaggle dataset](https://www.kaggle.com/datasets/esraakhaled299/aerial-sot-validation-final)
+
+All frame-based datasets use the same sequence structure:
+
+```text
+sequence_name/
+  img00000001.jpg
+  img00000002.jpg
+  ...
+  annotation
+```
 
 The custom training and inference scripts expect one sequence per folder.
 
@@ -211,6 +256,10 @@ All checkpoints are hosted on [Hugging Face](https://huggingface.co/mostafaMKH/U
 
 For inference only:
 
+`uetrack_small_slim.pth.tar` is our submission checkpoint. It is the UETrack
+student model distilled on the MTC dataset plus our own annotated datasets, then
+slimmed for RGB-only inference (This is our final submitted model).
+
 ```bash
 wget --show-progress -q -P checkpoints \
   https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_slim.pth.tar
@@ -218,30 +267,45 @@ wget --show-progress -q -P checkpoints \
 
 For training:
 
+`uetrack_small_pretrained.pth.tar` is the original UETrack repository checkpoint,
+trained on general tracking datasets. Use it as the student initialization for
+fine-tuning.
+
 ```bash
 wget --show-progress -q -P checkpoints \
   https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_pretrained.pth.tar
+```
 
+`sutrack_base.pth.tar` is the SUTrack base checkpoint. It is the teacher model
+used for distillation during training.
+
+```bash
 wget --show-progress -q -P checkpoints \
   https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/sutrack_base.pth.tar
 ```
 
-Docker examples:
+Docker equivalents:
 
 ```bash
 mkdir -p checkpoints
 
 docker compose run --rm uetrack wget --show-progress -q -P checkpoints \
   https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_slim.pth.tar
+
+docker compose run --rm uetrack wget --show-progress -q -P checkpoints \
+  https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/uetrack_small_pretrained.pth.tar
+
+docker compose run --rm uetrack wget --show-progress -q -P checkpoints \
+  https://huggingface.co/mostafaMKH/UETrack/resolve/main/checkpoints/sutrack_base.pth.tar
 ```
 
 Expected checkpoint folder:
 
 ```text
 checkpoints/
-  uetrack_small_pretrained.pth.tar   # student checkpoint for fine-tuning
-  sutrack_base.pth.tar               # teacher checkpoint for distillation
-  uetrack_small_slim.pth.tar         # final slim checkpoint for inference
+  uetrack_small_slim.pth.tar         # our distilled submission checkpoint for inference
+  uetrack_small_pretrained.pth.tar   # original UETrack student checkpoint for fine-tuning
+  sutrack_base.pth.tar               # SUTrack teacher checkpoint for distillation
 ```
 
 ## Training
@@ -266,7 +330,7 @@ docker compose run --rm uetrack python scripts/train.py \
   --teacher_checkpoint checkpoints/sutrack_base.pth.tar
 ```
 
-Reproduce mode uses all 5 dataset partitions and keeps the original sampling ratios:
+Reproduce mode uses all 5 dataset partitions and keeps the original sampling ratios (This was used for our submitted solution):
 
 ```bash
 python scripts/train.py \
@@ -279,6 +343,21 @@ python scripts/train.py \
   --p3 /path/to/mtc_aerial_sot_p3 \
   --p4 /path/to/mtc_aerial_sot_p4 \
   --frames /path/to/aerial_sot_frames
+```
+
+Docker equivalent:
+
+```bash
+docker compose run --rm uetrack python scripts/train.py \
+  --reproduce \
+  --val_dataset /data/val \
+  --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+  --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+  --p1 /data/mtc_aerial_sot_p1 \
+  --p2 /data/mtc_aerial_sot_p2 \
+  --p3 /data/mtc_aerial_sot_p3 \
+  --p4 /data/mtc_aerial_sot_p4 \
+  --frames /data/aerial_sot_frames
 ```
 
 Optional hyperparameter overrides:
@@ -295,6 +374,20 @@ python scripts/train.py \
   --batch_size 16
 ```
 
+Docker equivalent:
+
+```bash
+docker compose run --rm uetrack python scripts/train.py \
+  --train_dataset /data/train \
+  --val_dataset /data/val \
+  --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+  --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+  --seed 42 \
+  --lr 2e-5 \
+  --epochs 140 \
+  --batch_size 16
+```
+
 Training outputs are written under:
 
 ```text
@@ -303,7 +396,8 @@ uetrack_finetune/checkpoints/train/uetrack/uetrack_small/
 
 ## Inference
 
-Use `scripts/infer.py` for direct inference on frame folders, videos, or AIC-style manifests. For best results, pass `--tracker_name uetrack_opt`.
+Use `scripts/infer.py` for direct inference on frame folders, videos, or AIC-style manifests. 
+For best results, pass `--tracker_name uetrack_opt` to use inference time optimizations  (This was used for our submitted solution).
 
 Frame evaluation:
 
@@ -338,6 +432,17 @@ python scripts/infer.py \
   --save_results ./results/test
 ```
 
+Docker frame test:
+
+```bash
+docker compose run --rm uetrack python scripts/infer.py \
+  --mode frames-test \
+  --dataset /data/test \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --save_results results/test
+```
+
 Video modes use the same flags with `--mode video-eval` or `--mode video-test`:
 
 ```bash
@@ -349,6 +454,17 @@ python scripts/infer.py \
   --save_results ./results/test
 ```
 
+Docker video test:
+
+```bash
+docker compose run --rm uetrack python scripts/infer.py \
+  --mode video-test \
+  --dataset /data/test \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --save_results results/test
+```
+
 Manifest evaluation samples from the `train` split and prints AUC and NormPrec:
 
 ```bash
@@ -356,6 +472,19 @@ python scripts/infer.py \
   --mode manifest-eval \
   --dataset /path/to/aic/root \
   --manifest /path/to/manifest.json \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --n_eval_seqs 300 \
+  --seed 42
+```
+
+Docker manifest evaluation:
+
+```bash
+docker compose run --rm uetrack python scripts/infer.py \
+  --mode manifest-eval \
+  --dataset /data \
+  --manifest /data/manifest.json \
   --checkpoint checkpoints/uetrack_small_slim.pth.tar \
   --tracker_name uetrack_opt \
   --n_eval_seqs 300 \
@@ -401,7 +530,7 @@ The default optimized flags are defined inside `uetrack_opt.py`. The parameter f
 
 ## Checkpoint Slimming
 
-`scripts/slim.py` creates a smaller checkpoint by removing RGB-text components that are not needed for RGB-only deployment:
+`scripts/slim.py` creates a smaller checkpoint by removing RGB-text components that are not needed for RGB-only deployment (This was used for our submitted solution):
 
 ```text
 text_encoder
@@ -415,21 +544,19 @@ Run:
 python scripts/slim.py /path/to/UETrack_epXXXX.pth.tar
 ```
 
+Docker equivalent:
+
+```bash
+docker compose run --rm uetrack python scripts/slim.py \
+  uetrack_finetune/checkpoints/train/uetrack/uetrack_small/UETrack_epXXXX.pth.tar
+```
+
 Output:
 
 ```text
 slim_model/uetrack_small_slim.pth.tar
 ```
 
-Do not use the slim checkpoint for experiments that need CLIP/text features.
-
-## Notes
-
-- Active config: `experiments/uetrack/uetrack_small.yaml`.
-- The CLIP/text pathway is kept in the model code.
-- `tracking/test.py` uses `--dataset_name`, not `--dataset`.
-- Docker image name: `uetrack-aic:latest`.
-- The old RGB-D/RGB-T/RGB-E workspace commands from upstream are intentionally not documented here because those workspace files were removed from this trimmed repo.
 
 ## Citation
 
