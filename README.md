@@ -177,51 +177,85 @@ uetrack_finetune/checkpoints/train/uetrack/uetrack_small/
 
 ## Standalone Inference
 
-Use `scripts/infer.py` for direct inference on frame folders, videos, or AIC-style manifests.
+Use `scripts/infer.py` for direct inference on frame folders, videos, or AIC-style manifests. To use the optimized tracker, pass `--tracker_name uetrack_opt` — this is highly recommended for best results.
 
-This helper applies the RGB-only Fast-iTPN concatenation patch at startup and disables multimodal language in the runtime config. Use `tracking/test.py` for config-driven evaluation when you want to follow the YAML CLIP/text settings.
+### Frames
 
-Available modes:
+Two modes are available. `frames-eval` requires an `annotation` file per sequence and reports AUC and NormPrec. `frames-test` also requires the `annotation` file but only for the init bbox — no metrics are computed.
 
-```text
-frames-eval
-frames-test
-video-eval
-video-test
-manifest-eval
-manifest-test
-```
-
-Examples:
+Results are saved to `./results` by default. Override with `--save_results`.
 
 ```bash
+# frames-eval — minimal
 python scripts/infer.py \
   --mode frames-eval \
-  --dataset /path/to/val_frames \
+  --dataset /path/to/val \
   --checkpoint checkpoints/uetrack_small_slim.pth.tar \
-  --save_results ./results/frames_eval
-```
+  --tracker_name uetrack_opt
 
-```bash
+# frames-eval — with extended flags
 python scripts/infer.py \
-  --mode manifest-test \
-  --dataset /path/to/aic/root \
-  --manifest /path/to/aic/root/manifest.json \
-  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
-  --save_results ./results/public_lb \
-  --output_csv submission.csv
-```
-
-To run the optimized tracker in standalone inference, set the tracker name directly:
-
-```bash
-python scripts/infer.py \
-  --mode manifest-test \
-  --dataset /path/to/aic/root \
-  --manifest /path/to/aic/root/manifest.json \
+  --mode frames-eval \
+  --dataset /path/to/val \
   --checkpoint checkpoints/uetrack_small_slim.pth.tar \
   --tracker_name uetrack_opt \
-  --tracker_param uetrack_small \
+  --save_results ./results/val_eval
+
+# frames-test
+python scripts/infer.py \
+  --mode frames-test \
+  --dataset /path/to/test \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --save_results ./results/test
+```
+
+### Video
+
+Same modes as frames (`video-eval` / `video-test`) but sequences contain a `.mp4` file instead of `img*` frames. Same flags and save behaviour apply.
+
+```bash
+# video-eval
+python scripts/infer.py \
+  --mode video-eval \
+  --dataset /path/to/val \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt
+
+# video-test
+python scripts/infer.py \
+  --mode video-test \
+  --dataset /path/to/test \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --save_results ./results/test
+```
+
+### Manifest
+
+The manifest is a JSON file with sequences split under `"train"` and `"public_lb"` keys. Each entry contains `video_path`, `annotation_path`, and `n_frames`.
+
+`manifest-eval` samples from the `train` split and prints AUC and NormPrec to stdout — nothing is saved to disk. `manifest-test` runs the full `public_lb` split and generates a submission CSV.
+
+```bash
+# manifest-eval
+python scripts/infer.py \
+  --mode manifest-eval \
+  --dataset /path/to/aic/root \
+  --manifest /path/to/manifest.json \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
+  --n_eval_seqs 300 \
+  --seed 42
+
+# manifest-test — results saved to test/tracking_results/uetrack_opt/uetrack_small/
+# CSV saved to submission.csv by default, override with --output_csv
+python scripts/infer.py \
+  --mode manifest-test \
+  --dataset /path/to/aic/root \
+  --manifest /path/to/manifest.json \
+  --checkpoint checkpoints/uetrack_small_slim.pth.tar \
+  --tracker_name uetrack_opt \
   --output_csv submission.csv
 ```
 
