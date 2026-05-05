@@ -26,6 +26,7 @@ def make_slim(ckpt_path: str):
         print(f"Checkpoint not found: {ckpt_path}")
         sys.exit(1)
 
+    sys.path.insert(0, REPO_DIR)
     os.makedirs(OUTPUT_DIR, exist_ok=True)
     output_path = os.path.join(OUTPUT_DIR, OUTPUT_NAME)
 
