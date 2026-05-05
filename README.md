@@ -556,15 +556,4 @@ Output:
 ```text
 slim_model/uetrack_small_slim.pth.tar
 ```
-
-
-## Citation
-
-```bibtex
-@inproceedings{uetrack,
-  title={UETrack: A Unified and Efficient Framework for Single Object Tracking},
-  author={Ben Kang, Jie Zhao, Xin Chen, Wanting Geng, Bin Zhang, Lu Zhang, Dong Wang, Huchuan Lu},
-  booktitle={CVPR},
-  year={2026}
-}
 ```
