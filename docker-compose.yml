@@ -1,0 +1,33 @@
+services:
+  uetrack:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: uetrack-aic:latest
+    working_dir: /workspace
+    user: "${UID:-1000}:${GID:-1000}"
+    shm_size: "16gb"
+    stdin_open: true
+    tty: true
+    environment:
+      HOME: /tmp
+      PYTHONPATH: /workspace:/workspace/lib/train
+      TF_CPP_MIN_LOG_LEVEL: "3"
+      PYTHONWARNINGS: ignore
+      NVIDIA_VISIBLE_DEVICES: all
+      NVIDIA_DRIVER_CAPABILITIES: compute,utility,video
+    gpus: all
+    volumes:
+      - .:/workspace
+      - ./data:/data
+      - ./checkpoints:/workspace/checkpoints
+      - ./results:/workspace/results
+      - ./uetrack_finetune:/workspace/uetrack_finetune
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    command: bash
