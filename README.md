@@ -73,20 +73,37 @@ x y w h
 
 Commas are also accepted by the helper readers.
 
-For AIC manifest inference/evaluation, use a dataset root containing the files referenced by `manifest.json`. The manifest modes in `scripts/infer.py` expect entries with:
+For video datasets, the structure is the same but each sequence contains a single `.mp4` file instead of scattered frames:
 
 ```text
-video_path
-annotation_path
-n_frames
+dataset_root/
+  sequence_001/
+    annotation
+    video.mp4
+  sequence_002/
+    annotation
+    video.mp4
 ```
 
-If you use `tracking/test.py` with `--dataset_name aic`, add these paths to `lib/test/evaluation/local.py` after running setup:
+For manifest-based inference and evaluation, the manifest is a JSON file with sequences split under `"train"` and `"public_lb"` keys:
 
-```python
-settings.aic_dataset_path = '/path/to/aic/root'
-settings.aic_manifest_path = '/path/to/aic/root/manifest.json'
-settings.aic_frames_path = '/path/to/aic/frames'
+```json
+{
+  "train": {
+    "dataset/sequence_001": {
+      "video_path": "dataset/sequence_001/video.mp4",
+      "annotation_path": "dataset/sequence_001/annotation",
+      "n_frames": 200
+    }
+  },
+  "public_lb": {
+    "dataset/sequence_002": {
+      "video_path": "dataset/sequence_002/video.mp4",
+      "annotation_path": "dataset/sequence_002/annotation",
+      "n_frames": 150
+    }
+  }
+}
 ```
 
 ## Training
