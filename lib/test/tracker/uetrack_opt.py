@@ -12,8 +12,6 @@ from lib.utils.box_ops import clip_box
 class uetrack_opt(UETrack):
     """
     Optimized Subclass for UETrack.
-
-    Ported from SUTrack's sutrack_opt.py (infer_opt branch).
     Injects mathematical interventions and state machines via strict feature flags
     to preserve baseline repository integrity. Enforces hysteresis-based occlusion
     detection, kinematic momentum gating, and physical limits on search expansion
