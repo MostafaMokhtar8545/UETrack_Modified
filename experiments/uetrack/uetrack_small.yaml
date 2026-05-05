@@ -57,7 +57,7 @@ MODEL:
     NUM_EXPERT: 4
     MOE_LAYER: [3]
   TEXT_ENCODER:
-    TYPE: ViT-L/14              # Kept in config but unused since MULTI_MODAL_LANGUAGE: False
+    TYPE: ViT-L/14
   DECODER:
     TYPE: CENTER
     NUM_CHANNELS: 256
@@ -67,8 +67,7 @@ MODEL:
     NUM_CHANNELS: 256
     FEATURE_TYPE: average
   TASK_NUM: 5
-  TASK_INDEX:
-    # UAVUnified is standard RGB tracking → task index 0 (same bucket as LASOT, GOT10K, etc.)              
+  TASK_INDEX:             
     VASTTRACK: 0
     LASOT: 0
     TRACKINGNET: 0
@@ -82,20 +81,20 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 0.1       # Backbone LR = LR * 0.1 (keeps pretrained features stable)
-  BATCH_SIZE: 16                # Reduced from 64 — T4 has 16GB, this is safe for UETrack-S
-  EPOCH: 140                     # Fine-tuning needs far fewer epochs than training from scratch
+  ENCODER_MULTIPLIER: 0.1
+  BATCH_SIZE: 16
+  EPOCH: 140
   GRAD_CLIP_NORM: 0.1
-  LR: 0.00002                   # Reduced from 0.0001 — lower LR to avoid destroying pretrained weights
-  LR_DROP_EPOCH: 301            # Drop LR at 80% of training (same ratio as original: 400/500)
-  NUM_WORKER: 2                 # Kaggle T4 has 2 CPU cores available per session
+  LR: 0.00002
+  LR_DROP_EPOCH: 301
+  NUM_WORKER: 2
   OPTIMIZER: ADAMW
   PRINT_INTERVAL: 50
   SCHEDULER:
     TYPE: step
     DECAY_RATE: 0.1
   WEIGHT_DECAY: 0.0001
-  # Distillation settings — kept identical to original
+  # Distillation settings
   TEMPERATURE: 3.0
   TEACHER_TYPE: fastitpnb
   DISTILL_LAYER_T: [24]
@@ -104,7 +103,6 @@ TRAIN:
   FEAT_WEIGHT: 0.002
   FEAT_HEAD_WEIGHT: 1.0
   TEACHER_PATH: "/kaggle/working/uetrack_finetune/checkpoints/train/sutrack/sutrack_t224/SUTRACK_ep0180.pth.tar"
-  # Loss weights — unchanged from original
   GIOU_WEIGHT: 2.0
   L1_WEIGHT: 5.0
   CE_WEIGHT: 1.0

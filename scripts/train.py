@@ -164,20 +164,22 @@ def apply_yaml_overrides(lr, epochs, batch_size, teacher_path):
     with open(yaml_path, 'r') as f:
         content = f.read()
 
-    # Always: collapse TRAIN datasets down to single entry (MTC_SOT_P1)
-    # Target only the TRAIN block by anchoring on it, leaving VAL block untouched
-    content = re.sub(
-        r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n)(\s+-\s+\S+\n)+',
-        r'\1    - MTC_SOT_P1\n',
-        content
-    )
-    content = re.sub(
-        r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n\s+-\s+MTC_SOT_P1\s*\n\s+DATASETS_RATIO:\s*\n)(\s+-\s+\S+\n)+',
-        r'\1      - 1\n',
-        content
-    )
-    print('YAML override: DATA.TRAIN.DATASETS_NAME → [MTC_SOT_P1]')
-    print('YAML override: DATA.TRAIN.DATASETS_RATIO → [1]')
+    ONE_DATASET = True
+    if ONE_DATASET:
+        # collapse TRAIN datasets down to single entry (MTC_SOT_P1)
+        # Target only the TRAIN block by anchoring on it, leaving VAL block untouched
+        content = re.sub(
+            r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n)(\s+-\s+\S+\n)+',
+            r'\1    - MTC_SOT_P1\n',
+            content
+        )
+        content = re.sub(
+            r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n\s+-\s+MTC_SOT_P1\s*\n\s+DATASETS_RATIO:\s*\n)(\s+-\s+\S+\n)+',
+            r'\1      - 1\n',
+            content
+        )
+        print('YAML override: DATA.TRAIN.DATASETS_NAME → [MTC_SOT_P1]')
+        print('YAML override: DATA.TRAIN.DATASETS_RATIO → [1]')
 
     # Always: patch teacher path to the staged checkpoint
     content = re.sub(
