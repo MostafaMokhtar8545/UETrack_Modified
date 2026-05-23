@@ -489,4 +489,8 @@ class uetrack_opt(UETrack):
             adaptive_window = torch.roll(adaptive_window, shifts=(shift_y, shift_x), dims=(0, 1))
 
         penalty_factor = self.params.window_penalty
-        return (1.0 - pena
+        return (1.0 - penalty_factor) * heatmap + penalty_factor * adaptive_window
+
+
+def get_tracker_class():
+    return uetrack_opt
