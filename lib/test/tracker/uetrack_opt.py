@@ -292,6 +292,7 @@ class uetrack_opt(UETrack):
         # Template update (only when confident and not lost)
         if self.num_template > 1:
             if (self.frame_id % self.update_intervals == 0) and (conf_score > self.update_threshold) and not self.temporal_state['currently_lost']:
+                print(f"[Template Update] frame={self.frame_id} conf={conf_score:.3f} psr={internal_psr:.3f}")
                 z_patch_arr, temp_resize_factor = sample_target(image, self.state, self.params.template_factor, output_sz=self.params.template_size)
                 template = self.preprocessor.process(z_patch_arr)
                 if self.multi_modal_vision and (template.size(1) == 3):
@@ -488,8 +489,4 @@ class uetrack_opt(UETrack):
             adaptive_window = torch.roll(adaptive_window, shifts=(shift_y, shift_x), dims=(0, 1))
 
         penalty_factor = self.params.window_penalty
-        return (1.0 - penalty_factor) * heatmap + penalty_factor * adaptive_window
-
-
-def get_tracker_class():
-    return uetrack_opt
+        return (1.0 - pena
