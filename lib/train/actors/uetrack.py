@@ -183,7 +183,7 @@ class UETrack_Actor(BaseActor):
                     "Loss/location": location_loss.item(),
                     "Loss/task_class": task_cls_loss.item(),
                     "Loss/kd": kd_loss.item(),
-                    "Loss/feat": feat_loss.item(),
+                    "Loss/feat": (self.loss_weight['feat'] * feat_loss).item(),
                     "loss_adaptive": loss_adapt.item(),
                     "IoU_student": mean_iou.item(),
                     "IoU_teacher": mean_iou_teacher.item(),
@@ -227,8 +227,8 @@ class UETrack_Actor(BaseActor):
             for feat in range(len(feature_list_teacher))]
         feat_loss_list = []
         for ft_i, fs_i in zip(feature_list_teacher_, feature_list_student_):
-            # ft_i = F.normalize(ft_i, dim=-1)
-            # fs_i = F.normalize(fs_i, dim=-1)
+            ft_i = F.normalize(ft_i, dim=-1)
+            fs_i = F.normalize(fs_i, dim=-1)
             feat_loss_i = F.mse_loss(ft_i, fs_i)
             feat_loss_list.append(feat_loss_i)
         feat_loss_list = [feat_loss_list[each_kd] * feature_list_student[0][middle_choose_list[each_kd] > 0.5].size(0) / feature_list_student[0].size(0) if
