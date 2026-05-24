@@ -1,26 +1,24 @@
 #!/usr/bin/env python3
 """
 train.py — UETrack fine-tuning script
-Place in the repo root. Run setup.py before this.
 
-Simple mode (single dataset):
+Single dataset mode:
     python scripts/train.py \
         --train_dataset /path/to/train \
         --val_dataset   /path/to/val \
         --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
         --teacher_checkpoint checkpoints/sutrack_base.pth.tar
 
-Reproduce mode (all 5 partitions, exact checkpoint):
+Multi-dataset mode (5 partitions):
     python scripts/train.py \
-        --reproduce \
-        --val_dataset   /path/to/val \
-        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
-        --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
         --p1     /path/to/mtc_sot_p1 \
         --p2     /path/to/mtc_sot_p2 \
         --p3     /path/to/mtc_sot_p3 \
         --p4     /path/to/mtc_sot_p4 \
-        --frames /path/to/aerial_sot_frames
+        --frames /path/to/aerial_sot_frames \
+        --val_dataset   /path/to/val \
+        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
+        --teacher_checkpoint checkpoints/sutrack_base.pth.tar
 
 Optional overrides (both modes):
     --seed 42
@@ -52,10 +50,6 @@ LOCAL_TRAIN_PATH  = os.path.join(REPO_DIR, 'lib', 'train', 'admin', 'local.py')
 def parse_args():
     parser = argparse.ArgumentParser(description='UETrack fine-tuning script')
 
-    # Reproduce mode flag
-    parser.add_argument('--reproduce', action='store_true',
-                        help='Reproduce the exact training checkpoint using all 5 dataset partitions')
-
     # Simple mode — required when not using --reproduce
     parser.add_argument('--train_dataset', type=str, default=None,
                         help='Path to training dataset (simple mode)')
@@ -68,7 +62,7 @@ def parse_args():
     parser.add_argument('--teacher_checkpoint', type=str, required=True,
                         help='Teacher checkpoint (.pth.tar) — SUTrack')
 
-    # Reproduce mode — 5 partition paths
+    # Multi-dataset mode — 5 partition paths
     parser.add_argument('--p1',     type=str, default=None, help='Path to MTC Aerial SOT Training P1')
     parser.add_argument('--p2',     type=str, default=None, help='Path to MTC Aerial SOT Training P2')
     parser.add_argument('--p3',     type=str, default=None, help='Path to MTC Aerial SOT Training P3')
@@ -85,25 +79,27 @@ def parse_args():
 
 
 def validate_args(args):
-    """Validate argument combinations and exit with a clear message if invalid."""
-    if args.reproduce:
+    five_partition_args = [args.p1, args.p2, args.p3, args.p4, args.frames]
+    any_provided = any(v is not None for v in five_partition_args)
+    all_provided = all(v is not None for v in five_partition_args)
+
+    if any_provided and not all_provided:
         missing = [name for name, val in [
-            ('--p1',     args.p1),
-            ('--p2',     args.p2),
-            ('--p3',     args.p3),
-            ('--p4',     args.p4),
-            ('--frames', args.frames),
+            ('--p1', args.p1), ('--p2', args.p2), ('--p3', args.p3),
+            ('--p4', args.p4), ('--frames', args.frames)
         ] if val is None]
-        if missing:
-            print('\n Error: --reproduce requires all 5 partition paths.')
-            print(f'  Missing: {", ".join(missing)}')
-            print('  Provide all of: --p1 --p2 --p3 --p4 --frames\n')
-            sys.exit(1)
-    else:
-        if args.train_dataset is None:
-            print('\n Error: --train_dataset is required in simple mode.')
-            print('  Use --reproduce if you want to train with all 5 partitions.\n')
-            sys.exit(1)
+        print(f'\n Error: partial partition args provided. Missing: {", ".join(missing)}\n')
+        sys.exit(1)
+
+    if not any_provided and args.train_dataset is None:
+        print('\n Error: provide either --train_dataset or all 5 partition args.\n')
+        sys.exit(1)
+
+    if any_provided and args.train_dataset is not None:
+        print('\n Error: provide either --train_dataset or all 5 partition args, not both.\n')
+        sys.exit(1)
+
+    args.multi = all_provided
 
 #  Path Setup
 def setup_python_path():
@@ -170,13 +166,13 @@ def generate_local_file():
         sys.exit(1)
     print('local.py generated')
 
-def patch_local_file(val_dataset, reproduce=False,
+def patch_local_file(val_dataset, multi=False,
                      train_dataset=None,
                      p1=None, p2=None, p3=None, p4=None, frames=None):
     with open(LOCAL_TRAIN_PATH, 'r') as f:
         content = f.read()
 
-    if reproduce:
+    if multi:
         injection = (
             f"        self.lasot_dir = '{os.path.abspath(p1)}'\n"
             f"        self.mtc_sot_p1_path     = '{os.path.abspath(p1)}'\n"
@@ -206,8 +202,8 @@ def patch_local_file(val_dataset, reproduce=False,
     else:
         with open(LOCAL_TRAIN_PATH, 'w') as f:
             f.write(new_content)
-        print(f' local.py patched')
-        if reproduce:
+        print(' local.py patched')
+        if multi:
             print(f'   p1     (mtc_sot_p1_path)     → {os.path.abspath(p1)}')
             print(f'   p2     (mtc_sot_p2_path)     → {os.path.abspath(p2)}')
             print(f'   p3     (mtc_sot_p3_path)     → {os.path.abspath(p3)}')
@@ -219,11 +215,8 @@ def patch_local_file(val_dataset, reproduce=False,
             print(f'   val   (aerial_sot_val_path) → {os.path.abspath(val_dataset)}')
 
 # YAML Overrides
-def apply_yaml_overrides(lr, epochs, batch_size, teacher_path, reproduce=False):
-    """Patch the experiment YAML in-place — always patches teacher path,
-    optionally overrides lr, epochs, batch_size.
-    In simple mode, collapses TRAIN datasets to a single MTC_SOT_P1 entry.
-    In reproduce mode, leaves TRAIN datasets and ratios untouched."""
+def apply_yaml_overrides(lr, epochs, batch_size, teacher_path, multi=False):
+    import yaml
 
     yaml_path = os.path.join(REPO_DIR, 'experiments', SCRIPT_NAME, f'{CONFIG_NAME}.yaml')
     if not os.path.exists(yaml_path):
@@ -231,47 +224,32 @@ def apply_yaml_overrides(lr, epochs, batch_size, teacher_path, reproduce=False):
         return
 
     with open(yaml_path, 'r') as f:
-        content = f.read()
+        cfg = yaml.safe_load(f)
 
-    if not reproduce:
-        # Collapse TRAIN datasets down to single entry (MTC_SOT_P1)
-        # Target only the TRAIN block by anchoring on it, leaving VAL block untouched
-        content = re.sub(
-            r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n)(\s+-\s+\S+\n)+',
-            r'\1    - MTC_SOT_P1\n',
-            content
-        )
-        content = re.sub(
-            r'(TRAIN:\s*\n\s+DATASETS_NAME:\s*\n\s+-\s+MTC_SOT_P1\s*\n\s+DATASETS_RATIO:\s*\n)(\s+-\s+\S+\n)+',
-            r'\1      - 1\n',
-            content
-        )
-        print('YAML override: DATA.TRAIN.DATASETS_NAME → [MTC_SOT_P1]')
-        print('YAML override: DATA.TRAIN.DATASETS_RATIO → [1]')
+    if multi:
+        cfg['DATA']['TRAIN']['DATASETS_NAME']  = ['MTC_SOT_P1', 'MTC_SOT_P2', 'MTC_SOT_P3', 'MTC_SOT_P4', 'MTC_SOT_FRAMES']
+        cfg['DATA']['TRAIN']['DATASETS_RATIO'] = [2, 3, 1, 2, 3]
+        print('YAML: DATASETS_NAME → [P1, P2, P3, P4, FRAMES], RATIO → [2,3,1,2,3]')
     else:
-        print('Reproduce mode: YAML TRAIN datasets and ratios left untouched.')
+        cfg['DATA']['TRAIN']['DATASETS_NAME']  = ['MTC_SOT_P1']
+        cfg['DATA']['TRAIN']['DATASETS_RATIO'] = [1]
+        print('YAML: DATASETS_NAME → [MTC_SOT_P1], RATIO → [1]')
 
-    # Always: patch teacher path to the staged checkpoint
-    content = re.sub(
-        r'(TEACHER_PATH:\s*).*',
-        f'\\g<1>"{teacher_path}"',
-        content
-    )
+    cfg['TRAIN']['TEACHER_PATH'] = teacher_path
     print(f' YAML override: TEACHER_PATH → {teacher_path}')
 
-    # Optional hyperparam overrides
     if lr is not None:
-        content = re.sub(r'(LR:\s*)[\d.eE+-]+', f'\\g<1>{lr}', content)
+        cfg['TRAIN']['LR'] = lr
         print(f' YAML override: LR → {lr}')
     if epochs is not None:
-        content = re.sub(r'(?m)^(\s+EPOCH:\s*)\d+', f'\\g<1>{epochs}', content, count=1)
+        cfg['TRAIN']['EPOCH'] = epochs
         print(f' YAML override: TRAIN.EPOCH → {epochs}')
     if batch_size is not None:
-        content = re.sub(r'(BATCH_SIZE:\s*)\d+', f'\\g<1>{batch_size}', content)
+        cfg['TRAIN']['BATCH_SIZE'] = batch_size
         print(f' YAML override: BATCH_SIZE → {batch_size}')
 
     with open(yaml_path, 'w') as f:
-        f.write(content)
+        yaml.dump(cfg, f, default_flow_style=False, sort_keys=False)
 
 #  Main
 def main():
@@ -279,15 +257,15 @@ def main():
     validate_args(args)
 
     print('\n UETrack Training')
-    if args.reproduce:
-        print('  mode              : reproduce (all 5 partitions)')
+    if args.multi:
+        print('  mode              : multi-dataset (5 partitions)')
         print(f'  p1                : {args.p1}')
         print(f'  p2                : {args.p2}')
         print(f'  p3                : {args.p3}')
         print(f'  p4                : {args.p4}')
         print(f'  frames            : {args.frames}')
     else:
-        print('  mode              : simple (single dataset)')
+        print('  mode              : single dataset')
         print(f'  train_dataset     : {args.train_dataset}')
     print(f'  val_dataset       : {args.val_dataset}')
     print(f'  checkpoint        : {args.checkpoint}')
@@ -299,30 +277,21 @@ def main():
     if args.batch_size: print(f'  batch_size override: {args.batch_size}')
     print('\n')
 
-    # 1. Python path
     setup_python_path()
-
-    # 2. Stage checkpoints
     stage_student_checkpoint(args.checkpoint)
     staged_teacher = stage_teacher_checkpoint(args.teacher_checkpoint)
-
-    # 3. Generate and patch local.py
     generate_local_file()
     patch_local_file(
         val_dataset=args.val_dataset,
-        reproduce=args.reproduce,
+        multi=args.multi,
         train_dataset=args.train_dataset,
         p1=args.p1, p2=args.p2, p3=args.p3, p4=args.p4, frames=args.frames,
     )
-
-    # 4. Apply YAML overrides (teacher path always; datasets only in simple mode;
-    #    lr/epochs/batch_size optional)
     apply_yaml_overrides(
         args.lr, args.epochs, args.batch_size,
-        staged_teacher, reproduce=args.reproduce,
+        staged_teacher, multi=args.multi,
     )
 
-    # 5. Launch training
     import torch
     import torch.backends.cudnn
     torch.cuda.set_device(0)
