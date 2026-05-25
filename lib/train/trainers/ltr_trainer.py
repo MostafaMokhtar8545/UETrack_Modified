@@ -481,13 +481,11 @@ class LTRTrainer_adapt(BaseTrainer):
         return True
     
     def val_epoch(self):
-        """Run one pass over the val loader and return avg total loss."""
+        """Run one pass over the val loader and return avg supervised loss."""
         self.actor.net.eval()
         self.actor.adaptive_net.eval()
-
         total_loss = 0.0
         num_batches = 0
-
         with torch.no_grad():
             for data in self.loader_val:
                 try:
@@ -495,17 +493,14 @@ class LTRTrainer_adapt(BaseTrainer):
                         data = data.to(self.device)
                     data['epoch'] = self.epoch
                     data['settings'] = self.settings
-
                     loss, loss_adapt, stats = self.actor(data)
-                    total_loss += loss.item()
+                    total_loss += stats['Loss/supervised']
                     num_batches += 1
                 except Exception as e:
                     print(f'[val_epoch] Skipping batch due to error: {e}')
                     continue
-
         self.actor.net.train()
         self.actor.adaptive_net.train()
-
         avg_loss = total_loss / num_batches if num_batches > 0 else float('inf')
         return avg_loss
 

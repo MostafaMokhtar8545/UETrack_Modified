@@ -181,6 +181,10 @@ class UETrack_Actor(BaseActor):
             iou_teacher_when_skipped = iou_teacher[skip_index].mean().item() if skip_index.any() else 0.0
 
             status = {"Loss/total": loss.item(),
+                    "Loss/supervised": (self.loss_weight['giou'] * giou_loss +
+                                            self.loss_weight['l1'] * l1_loss +
+                                            self.loss_weight['focal'] * location_loss +
+                                            self.loss_weight['task_cls'] * task_cls_loss).item(),
                     "Loss/giou": giou_loss.item(),
                     "Loss/l1": l1_loss.item(),
                     "Loss/location": location_loss.item(),
