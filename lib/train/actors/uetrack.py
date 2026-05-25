@@ -159,10 +159,10 @@ class UETrack_Actor(BaseActor):
         ac_middle = [active_layer[:, i, 0].contiguous().float().view(-1) for i in range(active_layer.shape[1])]
         loss_adapt += max(0, pred_boxes_adapt.shape[0] / 2 - sum(ac_middle[-1]))
 
-        # kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
-        kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
-        feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
-        alpha_rate = 0.0
+        kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
+        # kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+        # feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+        # alpha_rate = 0.0
         # weighted sum
         loss = (loss +
                 self.loss_weight['kd'] * kd_loss +
@@ -234,8 +234,8 @@ class UETrack_Actor(BaseActor):
             for feat in range(len(feature_list_teacher))]
         feat_loss_list = []
         for ft_i, fs_i in zip(feature_list_teacher_, feature_list_student_):
-            ft_i = F.normalize(ft_i, dim=-1)
-            fs_i = F.normalize(fs_i, dim=-1)
+            # ft_i = F.normalize(ft_i, dim=-1)
+            # fs_i = F.normalize(fs_i, dim=-1)
             feat_loss_i = F.mse_loss(ft_i, fs_i)
             feat_loss_list.append(feat_loss_i)
         feat_loss_list = [feat_loss_list[each_kd] * feature_list_student[0][middle_choose_list[each_kd] > 0.5].size(0) / feature_list_student[0].size(0) if
