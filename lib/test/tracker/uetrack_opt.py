@@ -108,6 +108,17 @@ class uetrack_opt(UETrack):
     def initialize(self, image, info: dict):
         result = super(uetrack_opt, self).initialize(image, info)
 
+        # --- Initialization Sync Fix ---
+        # The base class (UETrack.initialize) always creates template_anno_list
+        # with exactly 1 element, but template_list has num_template copies.
+        # When num_template > 1, the Transformer receives mismatched list lengths
+        # and will crash on the very first dynamic update.
+        # We re-pad template_anno_list here so both lists are the same length.
+        if self.num_template > 1 and len(self.template_anno_list) < self.num_template:
+            anchor_anno = self.template_anno_list[0]
+            self.template_anno_list = [anchor_anno] * self.num_template
+        # ---------------------------------
+
         self.temporal_state['w_ema'] = self.state[2]
         self.temporal_state['h_ema'] = self.state[3]
         self.temporal_state['ema_velocity'] = (0.0, 0.0)
@@ -289,22 +300,54 @@ class uetrack_opt(UETrack):
                     alpha_v * inst_vy + (1.0 - alpha_v) * old_vy
                 )
 
-        # Template update (only when confident and not lost)
+        # Template update (only when confident, not lost, and PSR is sharp)
         if self.num_template > 1:
-            if (self.frame_id % self.update_intervals == 0) and (conf_score > self.update_threshold) and not self.temporal_state['currently_lost']:
-                print(f"[Template Update] frame={self.frame_id} conf={conf_score:.3f} psr={internal_psr:.3f}")
-                z_patch_arr, temp_resize_factor = sample_target(image, self.state, self.params.template_factor, output_sz=self.params.template_size)
-                template = self.preprocessor.process(z_patch_arr)
-                if self.multi_modal_vision and (template.size(1) == 3):
-                    template = torch.cat((template, template), axis=1)
-                self.template_list.append(template)
-                if len(self.template_list) > self.num_template:
-                    self.template_list.pop(1)
+            # PSR sharpness gate: prevent learning from frames where the
+            # response map quality has dropped relative to the running history,
+            # even if conf_score is momentarily above threshold.
+            hist_psr_ref = (
+                self.temporal_state['hist_psr']
+                if self.temporal_state['hist_psr'] is not None
+                else internal_psr
+            )
+            is_sharp = internal_psr > (hist_psr_ref * 0.8)
 
-                prev_box_crop = transform_image_to_crop(torch.tensor(self.state), torch.tensor(self.state), temp_resize_factor, torch.Tensor([self.params.template_size, self.params.template_size]), normalize=True)
-                self.template_anno_list.append(prev_box_crop.to(template.device).unsqueeze(0))
+            if (
+                (self.frame_id % self.update_intervals == 0)
+                and (conf_score > self.update_threshold)
+                and (not self.temporal_state['currently_lost'])
+                and is_sharp
+            ):
+                print(
+                    f"[Template Update] frame={self.frame_id} "
+                    f"conf={conf_score:.3f} psr={internal_psr:.3f} "
+                    f"hist_psr={hist_psr_ref:.3f} sharp={is_sharp}"
+                )
+                z_patch_arr, temp_resize_factor = sample_target(
+                    image, self.state,
+                    self.params.template_factor,
+                    output_sz=self.params.template_size,
+                )
+                new_template = self.preprocessor.process(z_patch_arr)
+                # Multi-modal vision: duplicate RGB to 6-channel if needed
+                if self.multi_modal_vision and (new_template.size(1) == 3):
+                    new_template = torch.cat((new_template, new_template), axis=1)
+
+                # Append new template; keep anchor at index 0 by popping index 1
+                self.template_list.append(new_template)
+                if len(self.template_list) > self.num_template:
+                    self.template_list.pop(1)  # index 0 = GT anchor, never pop it
+
+                new_anno = transform_image_to_crop(
+                    torch.tensor(self.state),
+                    torch.tensor(self.state),
+                    temp_resize_factor,
+                    torch.Tensor([self.params.template_size, self.params.template_size]),
+                    normalize=True,
+                )
+                self.template_anno_list.append(new_anno.to(new_template.device).unsqueeze(0))
                 if len(self.template_anno_list) > self.num_template:
-                    self.template_anno_list.pop(1)
+                    self.template_anno_list.pop(1)  # mirror template_list structure
 
         self.score_map = pred_score_map
 
