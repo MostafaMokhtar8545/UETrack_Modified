@@ -44,6 +44,14 @@ class UETrack(BaseTracker):
             self.update_threshold = self.cfg.TEST.UPDATE_THRESHOLD[DATASET_NAME]
         else:
             self.update_threshold = self.cfg.TEST.UPDATE_THRESHOLD.DEFAULT
+
+        if hasattr(self.cfg.TEST, 'UPDATE_EASY_THRESHOLD'):
+            if hasattr(self.cfg.TEST.UPDATE_EASY_THRESHOLD, DATASET_NAME):
+                self.update_easy_threshold = self.cfg.TEST.UPDATE_EASY_THRESHOLD[DATASET_NAME]
+            else:
+                self.update_easy_threshold = self.cfg.TEST.UPDATE_EASY_THRESHOLD.DEFAULT
+        else:
+            self.update_easy_threshold = 0.98
         #print("Update threshold is: ", self.update_threshold)
 
         # mapping similar datasets

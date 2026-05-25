@@ -315,6 +315,7 @@ class uetrack_opt(UETrack):
             if (
                 (self.frame_id % self.update_intervals == 0)
                 and (conf_score.item() > self.update_threshold)
+                and (conf_score.item() < self.update_easy_threshold)
                 and (not self.temporal_state['currently_lost'])
                 and is_sharp
             ):
