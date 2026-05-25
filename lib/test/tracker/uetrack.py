@@ -51,7 +51,7 @@ class UETrack(BaseTracker):
             else:
                 self.update_easy_threshold = self.cfg.TEST.UPDATE_EASY_THRESHOLD.DEFAULT
         else:
-            self.update_easy_threshold = 0.90
+            self.update_easy_threshold = 0.95
         #print("Update threshold is: ", self.update_threshold)
 
         # mapping similar datasets
