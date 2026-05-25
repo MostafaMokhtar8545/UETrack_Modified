@@ -314,13 +314,13 @@ class uetrack_opt(UETrack):
 
             if (
                 (self.frame_id % self.update_intervals == 0)
-                and (conf_score > self.update_threshold)
+                and (conf_score.item() > self.update_threshold)
                 and (not self.temporal_state['currently_lost'])
                 and is_sharp
             ):
                 print(
                     f"[Template Update] frame={self.frame_id} "
-                    f"conf={conf_score:.3f} psr={internal_psr:.3f} "
+                    f"conf={conf_score.item():.3f} psr={internal_psr:.3f} "
                     f"hist_psr={hist_psr_ref:.3f} sharp={is_sharp}"
                 )
                 z_patch_arr, temp_resize_factor = sample_target(
