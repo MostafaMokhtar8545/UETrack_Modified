@@ -140,7 +140,7 @@ class uetrack_opt(UETrack):
         # Option C: if previous frame was easy (conf >= easy_threshold),
         # run encoder with static template only — halves template workload.
         current_expansion = self.temporal_state['dynamic_expansion']
-        use_single = self.num_template > 1 and self._prev_conf >= self.update_easy_threshold
+        use_single = False  # baseline measurement — Option C disabled
         tl  = self.template_list[:1]      if use_single else self.template_list
         tal = self.template_anno_list[:1] if use_single else self.template_anno_list
         out_dict, resize_factor, x_patch_arr = self._forward_pass_local(
