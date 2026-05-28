@@ -165,7 +165,7 @@ cfg.TEST.UPDATE_THRESHOLD = edict()
 cfg.TEST.UPDATE_THRESHOLD.DEFAULT = 0.7
 #
 cfg.TEST.UPDATE_EASY_THRESHOLD = edict()
-cfg.TEST.UPDATE_EASY_THRESHOLD.DEFAULT = 0.95
+cfg.TEST.UPDATE_EASY_THRESHOLD.DEFAULT = 0.92
 #
 cfg.TEST.MULTI_MODAL_VISION = edict()
 cfg.TEST.MULTI_MODAL_VISION.DEFAULT = True
@@ -239,7 +239,7 @@ cfg.TEST.OPT.UPDATE_EASY_INTERVAL_MULT = 3
 # C: when conf >= UPDATE_EASY_THRESHOLD on the *previous* frame, run the encoder
 #    with only the static (anchor) template instead of both templates.
 #    Halves the encoder's template workload on easy stretches.
-cfg.TEST.OPT.USE_SINGLE_TEMPLATE_ON_EASY = True
+cfg.TEST.OPT.USE_SINGLE_TEMPLATE_ON_EASY = False
 
 
 
