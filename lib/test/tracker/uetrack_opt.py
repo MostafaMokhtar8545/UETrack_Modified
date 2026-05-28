@@ -66,9 +66,6 @@ class uetrack_opt(UETrack):
         'SUBPIXEL_LOG_EPS': 'subpixel_log_eps',
         'SUBPIXEL_DET_EPS': 'subpixel_det_eps',
         'SUBPIXEL_MAX_SHIFT': 'subpixel_max_shift',
-        # Easy-sequence optimisations
-        'UPDATE_EASY_INTERVAL_MULT': 'update_easy_interval_mult',
-        'USE_SINGLE_TEMPLATE_ON_EASY': 'use_single_template_on_easy',
     }
 
     def __init__(self, params, dataset_name):
@@ -131,8 +128,6 @@ class uetrack_opt(UETrack):
         self.temporal_state['lost_count'] = 0
         self.temporal_state['dynamic_expansion'] = self.params.init_dynamic_expansion
         self.temporal_state['currently_lost'] = False
-
-        # Option C: previous-frame confidence used to gate single-template forward pass
         self._prev_conf = 0.0
 
         return result
@@ -142,19 +137,14 @@ class uetrack_opt(UETrack):
         self.frame_id += 1
 
         # 1. Dynamic Forward Pass
-        # Option C: use only the static (anchor) template when the previous frame
-        # was confidently tracked, cutting encoder template cost in half.
+        # Option C: if previous frame was easy (conf >= easy_threshold),
+        # run encoder with static template only — halves template workload.
         current_expansion = self.temporal_state['dynamic_expansion']
-        use_single = (
-            getattr(self.params, 'use_single_template_on_easy', False)
-            and self.num_template > 1
-            and self._prev_conf >= self.update_easy_threshold
-        )
-        tl  = self.template_list[:1]       if use_single else self.template_list
-        tal = self.template_anno_list[:1]  if use_single else self.template_anno_list
+        use_single = self.num_template > 1 and self._prev_conf >= self.update_easy_threshold
+        tl  = self.template_list[:1]      if use_single else self.template_list
+        tal = self.template_anno_list[:1] if use_single else self.template_anno_list
         out_dict, resize_factor, x_patch_arr = self._forward_pass_local(
-            image, scale_factor=current_expansion,
-            template_list=tl, template_anno_list=tal,
+            image, scale_factor=current_expansion, template_list=tl, template_anno_list=tal
         )
 
         pred_score_map = out_dict['score_map']
@@ -330,16 +320,10 @@ class uetrack_opt(UETrack):
             )
             is_sharp = internal_psr > (hist_psr_ref * 0.8)
 
-            # Option A: adaptive interval — easy frames still update, just less often.
-            # "Easy" = conf >= easy_threshold (tracker is very confident).
-            # Multiplier slows updates from every N frames to every N*mult frames.
-            easy_mult = getattr(self.params, 'update_easy_interval_mult', 1)
-            is_easy_update = conf_score.item() >= self.update_easy_threshold
-            effective_interval = self.update_intervals * (easy_mult if is_easy_update else 1)
-
             if (
-                (self.frame_id % effective_interval == 0)
+                (self.frame_id % self.update_intervals == 0)
                 and (conf_score.item() > self.update_threshold)
+                and (conf_score.item() < self.update_easy_threshold)
                 and (not self.temporal_state['currently_lost'])
                 and is_sharp
             ):
@@ -375,8 +359,6 @@ class uetrack_opt(UETrack):
                     self.template_anno_list.pop(1)  # mirror template_list structure
 
         self.score_map = pred_score_map
-
-        # Store conf for next frame's Option-C single-template decision
         self._prev_conf = conf_score.item()
 
         export_state = self.state.copy() if isinstance(self.state, list) else list(self.state)
@@ -388,12 +370,7 @@ class uetrack_opt(UETrack):
 
 
     def _forward_pass_local(self, image, scale_factor, template_list=None, template_anno_list=None):
-        """UETrack-specific forward pass. Note: forward_encoder returns 3 values.
-
-        template_list / template_anno_list: if provided, overrides self.template_list /
-        self.template_anno_list for this call.  Used by Option C to pass a single
-        template on easy frames without mutating the stored lists.
-        """
+        """UETrack-specific forward pass. Note: forward_encoder returns 3 values."""
         if template_list is None:
             template_list = self.template_list
         if template_anno_list is None:
