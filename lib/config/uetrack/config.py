@@ -232,6 +232,15 @@ cfg.TEST.OPT.SUBPIXEL_LOG_EPS = 1e-9
 cfg.TEST.OPT.SUBPIXEL_DET_EPS = 1e-6
 cfg.TEST.OPT.SUBPIXEL_MAX_SHIFT = 0.5
 
+# Easy-sequence optimisation (Options A + C)
+# A: when conf >= UPDATE_EASY_THRESHOLD, update every (UPDATE_INTERVALS * mult) frames
+#    instead of every UPDATE_INTERVALS frames.  Set to 1 to disable.
+cfg.TEST.OPT.UPDATE_EASY_INTERVAL_MULT = 3
+# C: when conf >= UPDATE_EASY_THRESHOLD on the *previous* frame, run the encoder
+#    with only the static (anchor) template instead of both templates.
+#    Halves the encoder's template workload on easy stretches.
+cfg.TEST.OPT.USE_SINGLE_TEMPLATE_ON_EASY = True
+
 
 
 
