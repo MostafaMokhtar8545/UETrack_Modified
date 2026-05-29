@@ -97,7 +97,8 @@ def parse_args():
     parser.add_argument('--seed',       type=int,   default=42)
     parser.add_argument('--lr',         type=float, default=None)
     parser.add_argument('--epochs',     type=int,   default=None)
-    parser.add_argument('--batch_size', type=int,   default=None)
+    parser.add_argument('--batch_size',   type=int,   default=None)
+    parser.add_argument('--lr_drop_epoch', type=int,   default=None)
 
     # Debug / dry-run
     parser.add_argument('--debug', action='store_true',
@@ -303,7 +304,7 @@ def _infer_dataset_name(path, index):
     return f'MTC_SOT_DS{index}'
 
 
-def apply_yaml_overrides(lr, epochs, batch_size, teacher_path,
+def apply_yaml_overrides(lr, epochs, batch_size, lr_drop_epoch, teacher_path,
                          datasets, ratios, dry_run=False):
     import yaml
 
@@ -318,7 +319,8 @@ def apply_yaml_overrides(lr, epochs, batch_size, teacher_path,
         print(f'    TEACHER_PATH   → {teacher_path}')
         if lr:         print(f'    LR             → {lr}')
         if epochs:     print(f'    EPOCH          → {epochs}')
-        if batch_size: print(f'    BATCH_SIZE     → {batch_size}')
+        if batch_size:     print(f'    BATCH_SIZE     → {batch_size}')
+        if lr_drop_epoch:  print(f'    LR_DROP_EPOCH  → {lr_drop_epoch}')
         return
 
     if not os.path.exists(yaml_path):
@@ -344,6 +346,9 @@ def apply_yaml_overrides(lr, epochs, batch_size, teacher_path,
     if batch_size is not None:
         cfg['TRAIN']['BATCH_SIZE'] = batch_size
         print(f' YAML: BATCH_SIZE → {batch_size}')
+    if lr_drop_epoch is not None:
+        cfg['TRAIN']['LR_DROP_EPOCH'] = lr_drop_epoch
+        print(f' YAML: LR_DROP_EPOCH → {lr_drop_epoch}')
 
     with open(yaml_path, 'w') as f:
         yaml.dump(cfg, f, default_flow_style=False, sort_keys=False)
@@ -367,7 +372,8 @@ def main():
     print(f'  seed              : {args.seed}')
     if args.lr:         print(f'  lr override       : {args.lr}')
     if args.epochs:     print(f'  epochs override   : {args.epochs}')
-    if args.batch_size: print(f'  batch_size override: {args.batch_size}')
+    if args.batch_size:     print(f'  batch_size override: {args.batch_size}')
+    if args.lr_drop_epoch:  print(f'  lr_drop_epoch override: {args.lr_drop_epoch}')
     print()
 
     setup_python_path()
@@ -381,7 +387,7 @@ def main():
     )
     apply_yaml_overrides(
         args.lr, args.epochs, args.batch_size,
-        staged_teacher,
+        args.lr_drop_epoch, staged_teacher,
         datasets=args.resolved_datasets,
         ratios=args.resolved_ratios,
         dry_run=debug,
