@@ -160,12 +160,12 @@ class UETrack_Actor(BaseActor):
         loss_adapt += max(0, pred_boxes_adapt.shape[0] / 2 - sum(ac_middle[-1]))
 
         # disable distillation:
-        #   kd_loss = torch.tensor(0.0, ...)
-        #   feat_loss = torch.tensor(0.0, ...)
-        #   alpha_rate = 0.0
+        kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+        feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+        alpha_rate = 0.0
 
         # enable distillation
-        kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
+        # kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
 
         # weighted sum
         loss = (loss +
