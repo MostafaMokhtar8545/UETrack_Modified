@@ -92,7 +92,7 @@ TRAIN:
   DISTILL_LAYER_T: [24]
   DISTILL_LAYER_S: [4]
   KD_WEIGHT: 5.0
-  FEAT_WEIGHT: 100.0
+  FEAT_WEIGHT: 0.002
   FEAT_HEAD_WEIGHT: 1.0
   TEACHER_PATH: "/workspace/uetrack_finetune/checkpoints/train/sutrack/sutrack_t224/SUTRACK_ep0000.pth.tar"
   GIOU_WEIGHT: 2.0
