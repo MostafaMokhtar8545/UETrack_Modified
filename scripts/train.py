@@ -49,6 +49,8 @@ import sys
 import shutil
 import argparse
 import re
+import warnings
+warnings.filterwarnings("ignore", message="TypedStorage is deprecated")
 
 # ─── Constants and paths ───────────────────────────────────────────────────────
 
