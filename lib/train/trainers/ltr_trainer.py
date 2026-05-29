@@ -218,6 +218,15 @@ class LTRTrainer_adapt(BaseTrainer):
         self.window_best_path = None 
         self.best_epoch_in_window = -1   
 
+    def _log_val_loss(self, epoch, val_loss):
+        import csv
+        path = os.path.join(self._checkpoint_dir, self.settings.project_path, 'val_log.csv')
+        if epoch == 1:
+            with open(path, 'w') as f:
+                csv.writer(f).writerow(['epoch', 'val_loss'])
+        with open(path, 'a') as f:
+            csv.writer(f).writerow([epoch, f'{val_loss:.4f}'])
+
     def _set_default_settings(self):
         # Dict of all default values
         default = {'print_interval': 10,
@@ -244,6 +253,13 @@ class LTRTrainer_adapt(BaseTrainer):
                     directory_teacher = '{}/{}'.format(self._checkpoint_dir, self.settings.project_path_teacher)
                     self.load_state_dict(directory_teacher, distill=True)
 
+                # Dynamic print interval: exactly 5 prints per epoch
+                for loader in self.loaders:
+                    if loader.training:
+                        total_batches = loader.__len__()
+                        self.settings.print_interval = max(1, total_batches // 5)
+                        break
+
                 for epoch in range(self.epoch+1, max_epochs+1):
                     self.epoch = epoch
 
@@ -264,6 +280,7 @@ class LTRTrainer_adapt(BaseTrainer):
                         if self._checkpoint_dir:
                             # --- run validation ---
                             val_loss = self.val_epoch()
+                            self._log_val_loss(epoch, val_loss)
                             print(f'[Epoch {epoch}] Val Loss: {val_loss:.4f} | Best so far: {self.best_val_loss:.4f} (epoch {self.best_epoch_in_window})')
 
                             if val_loss < self.best_val_loss:
