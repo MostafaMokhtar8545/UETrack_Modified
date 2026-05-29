@@ -291,8 +291,8 @@ def build_val_loader(cfg, settings):
     data_processing_val = processing.SeqTrackProcessing(
         search_area_factor=search_area_factor,
         output_sz=output_sz,
-        center_jitter_factor=settings.center_jitter_factor,
-        scale_jitter_factor=settings.scale_jitter_factor,
+        center_jitter_factor={'template': 0, 'search': 0},
+        scale_jitter_factor={'template': 0, 'search': 0},
         mode='sequence',
         transform=transform_val,
         joint_transform=transform_joint,
