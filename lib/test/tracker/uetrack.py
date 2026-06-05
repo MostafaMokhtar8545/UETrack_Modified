@@ -31,6 +31,23 @@ class UETrack(BaseTracker):
         self.debug = params.debug
         self.frame_id = 0
 
+        # ONNX Runtime inference (optional, activated by params.use_onnx)
+        self.use_onnx = getattr(self.params, 'use_onnx', False)
+        self.ort_enc = None
+        self.ort_dec = None
+        if self.use_onnx:
+            import onnxruntime as ort
+            ckpt_dir = os.path.dirname(self.params.checkpoint)
+            enc_path = getattr(self.params, 'onnx_encoder',
+                               os.path.join(ckpt_dir, 'uetrack_encoder.onnx'))
+            dec_path = getattr(self.params, 'onnx_decoder',
+                               os.path.join(ckpt_dir, 'uetrack_decoder.onnx'))
+            self.ort_enc = ort.InferenceSession(enc_path, providers=['CUDAExecutionProvider'])
+            self.ort_dec = ort.InferenceSession(dec_path, providers=['CUDAExecutionProvider'])
+            print(f'[UETrack] ONNX Runtime enabled')
+            print(f'  encoder: {enc_path}')
+            print(f'  decoder: {dec_path}')
+
 
         # online update settings
         DATASET_NAME = dataset_name.upper()
@@ -139,16 +156,32 @@ class UETrack(BaseTracker):
         search_list = [search]
         # run the encoder
         with torch.no_grad():
-            enc_opt,feature_list,_ = self.network.forward_encoder(self.template_list,
-                                                   search_list,
-                                                   self.template_anno_list,
-                                                   self.text_src,
-                                                   self.task_index_batch,
-                                                   )
+            if self.use_onnx:
+                # ONNX Runtime path
+                ort_inputs = {
+                    'template': self.template_list[0].cpu().numpy(),
+                    'search': search.cpu().numpy(),
+                    'template_anno': self.template_anno_list[0].cpu().numpy(),
+                }
+                enc_feat = self.ort_enc.run(['features'], ort_inputs)[0]  # (1, 246, 384)
+                ort_dec_out = self.ort_dec.run(
+                    ['score_map', 'pred_box', 'size_map', 'offset_map'],
+                    {'features': enc_feat},
+                )
+                out_dict = {
+                    'score_map': torch.from_numpy(ort_dec_out[0]).cuda(),
+                    'size_map': torch.from_numpy(ort_dec_out[2]).cuda(),
+                    'offset_map': torch.from_numpy(ort_dec_out[3]).cuda(),
+                }
+            else:
+                enc_opt,feature_list,_ = self.network.forward_encoder(self.template_list,
+                                                       search_list,
+                                                       self.template_anno_list,
+                                                       self.text_src,
+                                                       self.task_index_batch,
+                                                       )
 
-        # run the decoder
-        with torch.no_grad():
-            out_dict = self.network.forward_decoder(feature=enc_opt)
+                out_dict = self.network.forward_decoder(feature=enc_opt)
 
         # add hann windows
         pred_score_map = out_dict['score_map']

@@ -164,16 +164,19 @@ class BatchedSwiGLUExpert(nn.Module):
     def forward(self, x):
         # x: (e, b, s, in_features)
         e, b, s, _ = x.shape
-        # Linear 1: x1 = w1 x + b1
-        x1 = torch.einsum('ebsi, ehi -> ebsh', x, self.w1_weight) + self.w1_bias.view(e, 1, 1, -1)
+        # Linear 1: (e,h,i) → (e,1,i,h) for batched matmul
+        w1 = self.w1_weight.unsqueeze(1).transpose(-2, -1)
+        x1 = torch.matmul(x, w1) + self.w1_bias.view(e, 1, 1, -1)
         # Linear 2
-        x2 = torch.einsum('ebsi, ehi -> ebsh', x, self.w2_weight) + self.w2_bias.view(e, 1, 1, -1)
+        w2 = self.w2_weight.unsqueeze(1).transpose(-2, -1)
+        x2 = torch.matmul(x, w2) + self.w2_bias.view(e, 1, 1, -1)
         # SwiGLU activation
         hidden = self.act(x1) * x2
         # Optional sub-layer norm
         hidden = self.ffn_ln(hidden)
-        # Final linear
-        out = torch.einsum('ebsh, eoh -> ebso', hidden, self.w3_weight) + self.w3_bias.view(e, 1, 1, -1)
+        # Final linear: (e,o,h) → (e,1,h,o)
+        w3 = self.w3_weight.unsqueeze(1).transpose(-2, -1)
+        out = torch.matmul(hidden, w3) + self.w3_bias.view(e, 1, 1, -1)
         return self.drop(out)
 
 
