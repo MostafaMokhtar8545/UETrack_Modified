@@ -62,8 +62,35 @@ def main():
     search = torch.randn(B, in_chans, s_size, s_size, device="cuda")
     template_anno = torch.tensor([[0.25, 0.25, 0.5, 0.5]], device="cuda")
 
+    # Diagnostic: compare wrapper vs full model on the same inputs
+    print("\n  Diagnostic: wrapper vs full model ...")
+    try:
+        with torch.no_grad():
+            w_score, w_box, w_size, w_offset, w_conf = wrapper(template, search, template_anno)
+            enc_out, *_ = network.forward_encoder(
+                [template], [search], [template_anno], None, None
+            )
+            dec_out = network.forward_decoder(enc_out)
+            fm_score = dec_out['score_map']
+            fm_size = dec_out['size_map']
+            fm_offset = dec_out['offset_map']
+            fm_response = output_window * fm_score
+            fm_box, fm_conf = network.decoder.cal_bbox(
+                fm_response, fm_size, fm_offset, return_score=True
+            )
+        for name, w, f in zip(
+            ["score_map", "pred_box", "size_map", "offset_map", "conf_score"],
+            [w_score, w_box, w_size, w_offset, w_conf],
+            [fm_score, fm_box, fm_size, fm_offset, fm_conf],
+        ):
+            diff = (w - f).abs().max().item()
+            ok = diff < 1e-4
+            print(f"    {name}: max diff {diff:.6f}  {'✓' if ok else '✗'}")
+    except Exception as e:
+        print(f"    [SKIP] diagnostic failed: {e}")
+
     # Export
-    print(f"Exporting to {args.output} ...")
+    print(f"\nExporting to {args.output} ...")
     print(f"  template: {list(template.shape)}  search: {list(search.shape)}")
     with torch.no_grad():
         pt_out = wrapper(template, search, template_anno)
