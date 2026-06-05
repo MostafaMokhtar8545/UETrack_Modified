@@ -517,11 +517,9 @@ def parse_args():
 
     # ONNX Runtime
     p.add_argument("--use_onnx", action="store_true",
-                   help="Use ONNX Runtime for inference (requires exported .onnx files)")
-    p.add_argument("--onnx_encoder", default=None,
-                   help="Path to encoder .onnx (default: next to checkpoint)")
-    p.add_argument("--onnx_decoder", default=None,
-                   help="Path to decoder .onnx (default: next to checkpoint)")
+                   help="Use ONNX Runtime for inference (requires exported .onnx file)")
+    p.add_argument("--onnx_model", default=None,
+                   help="Path to combined model .onnx (default: next to checkpoint)")
 
     # Output
     p.add_argument("--save_results", default="./results",
@@ -548,8 +546,7 @@ def main():
     params.debug = args.debug
     params.checkpoint = args.checkpoint
     params.use_onnx = args.use_onnx
-    params.onnx_encoder = args.onnx_encoder
-    params.onnx_decoder = args.onnx_decoder
+    params.onnx_model = args.onnx_model
     # RGB-only inference — disable multimodal language to avoid loading CLIP
     params.cfg.DATA.MULTI_MODAL_LANGUAGE = False
     params.cfg.TEST.MULTI_MODAL_LANGUAGE.DEFAULT = False

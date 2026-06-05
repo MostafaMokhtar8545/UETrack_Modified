@@ -14,16 +14,28 @@ import os
 class UETrack(BaseTracker):
     def __init__(self, params, dataset_name):
         super(UETrack, self).__init__(params)
-        network = build_uetrack_inference(params.cfg)
-        network.load_state_dict(torch.load(self.params.checkpoint, map_location='cpu', weights_only=False)['net'], strict=False)
         self.cfg = params.cfg
-        self.network = network.cuda()
-        self.network.eval()
+
+        # ONNX Runtime inference (optional, activated by params.use_onnx)
+        self.use_onnx = getattr(self.params, 'use_onnx', False)
+        self.ort = None
+        if self.use_onnx:
+            import onnxruntime as ort
+            model_path = getattr(self.params, 'onnx_model', 'uetrack.onnx')
+            self.ort = ort.InferenceSession(model_path, providers=['CUDAExecutionProvider'])
+            self.network = None
+            print(f'[UETrack] ONNX Runtime enabled — {model_path}')
+        else:
+            network = build_uetrack_inference(params.cfg)
+            network.load_state_dict(torch.load(self.params.checkpoint, map_location='cpu', weights_only=False)['net'], strict=False)
+            self.network = network.cuda()
+            self.network.eval()
+
         self.preprocessor = Preprocessor()
         self.state = None
 
         self.fx_sz = self.cfg.TEST.SEARCH_SIZE // self.cfg.MODEL.ENCODER.STRIDE
-        if self.cfg.TEST.WINDOW == True: # for window penalty
+        if self.cfg.TEST.WINDOW == True:
             self.output_window = hann2d(torch.tensor([self.fx_sz, self.fx_sz]).long(), centered=True).cuda()
 
         self.num_template = self.cfg.TEST.NUM_TEMPLATES
@@ -31,37 +43,17 @@ class UETrack(BaseTracker):
         self.debug = params.debug
         self.frame_id = 0
 
-        # ONNX Runtime inference (optional, activated by params.use_onnx)
-        self.use_onnx = getattr(self.params, 'use_onnx', False)
-        self.ort_enc = None
-        self.ort_dec = None
-        if self.use_onnx:
-            import onnxruntime as ort
-            ckpt_dir = os.path.dirname(self.params.checkpoint)
-            enc_path = getattr(self.params, 'onnx_encoder',
-                               os.path.join(ckpt_dir, 'uetrack_encoder.onnx'))
-            dec_path = getattr(self.params, 'onnx_decoder',
-                               os.path.join(ckpt_dir, 'uetrack_decoder.onnx'))
-            self.ort_enc = ort.InferenceSession(enc_path, providers=['CUDAExecutionProvider'])
-            self.ort_dec = ort.InferenceSession(dec_path, providers=['CUDAExecutionProvider'])
-            print(f'[UETrack] ONNX Runtime enabled')
-            print(f'  encoder: {enc_path}')
-            print(f'  decoder: {dec_path}')
-
-
         # online update settings
         DATASET_NAME = dataset_name.upper()
         if hasattr(self.cfg.TEST.UPDATE_INTERVALS, DATASET_NAME):
             self.update_intervals = self.cfg.TEST.UPDATE_INTERVALS[DATASET_NAME]
         else:
             self.update_intervals = self.cfg.TEST.UPDATE_INTERVALS.DEFAULT
-        #print("Update interval is: ", self.update_intervals)
 
         if hasattr(self.cfg.TEST.UPDATE_THRESHOLD, DATASET_NAME):
             self.update_threshold = self.cfg.TEST.UPDATE_THRESHOLD[DATASET_NAME]
         else:
             self.update_threshold = self.cfg.TEST.UPDATE_THRESHOLD.DEFAULT
-        #print("Update threshold is: ", self.update_threshold)
 
         # mapping similar datasets
         if 'GOT10K' in DATASET_NAME:
@@ -89,23 +81,18 @@ class UETrack(BaseTracker):
             self.multi_modal_vision = self.cfg.TEST.MULTI_MODAL_VISION[DATASET_NAME]
         else:
             self.multi_modal_vision = self.cfg.TEST.MULTI_MODAL_VISION.DEFAULT
-        #print("MULTI_MODAL_VISION is: ", self.multi_modal_vision)
 
         #multi modal language
         if hasattr(self.cfg.TEST.MULTI_MODAL_LANGUAGE, DATASET_NAME):
             self.multi_modal_language = self.cfg.TEST.MULTI_MODAL_LANGUAGE[DATASET_NAME]
         else:
             self.multi_modal_language = self.cfg.TEST.MULTI_MODAL_LANGUAGE.DEFAULT
-        #print("MULTI_MODAL_LANGUAGE is: ", self.multi_modal_language)
 
         #using nlp information
         if hasattr(self.cfg.TEST.USE_NLP, DATASET_NAME):
             self.use_nlp = self.cfg.TEST.USE_NLP[DATASET_NAME]
         else:
             self.use_nlp = self.cfg.TEST.USE_NLP.DEFAULT
-        #print("USE_NLP is: ", self.use_nlp)
-
-        # self.task_index_batch = None
 
 
     def initialize(self, image, info: dict):
@@ -149,61 +136,46 @@ class UETrack(BaseTracker):
         H, W, _ = image.shape
         self.frame_id += 1
         x_patch_arr, resize_factor = sample_target(image, self.state, self.params.search_factor,
-                                                   output_sz=self.params.search_size)  # (x1, y1, w, h)
+                                                   output_sz=self.params.search_size)
         search = self.preprocessor.process(x_patch_arr)
         if self.multi_modal_vision and (search.size(1) == 3):
             search = torch.cat((search, search), axis=1)
-        search_list = [search]
-        # run the encoder
+
         with torch.no_grad():
             if self.use_onnx:
-                # ONNX Runtime path
-                ort_inputs = {
-                    'template': self.template_list[0].cpu().numpy(),
-                    'search': search.cpu().numpy(),
-                    'template_anno': self.template_anno_list[0].cpu().numpy(),
-                }
-                enc_feat = self.ort_enc.run(['features'], ort_inputs)[0]  # (1, 246, 384)
-                ort_dec_out = self.ort_dec.run(
-                    ['score_map', 'pred_box', 'size_map', 'offset_map'],
-                    {'features': enc_feat},
+                ort_out = self.ort.run(
+                    ['score_map', 'pred_box', 'size_map', 'offset_map', 'conf_score'],
+                    {
+                        'template': self.template_list[0].cpu().numpy(),
+                        'search': search.cpu().numpy(),
+                        'template_anno': self.template_anno_list[0].cpu().numpy(),
+                    },
                 )
-                out_dict = {
-                    'score_map': torch.from_numpy(ort_dec_out[0]).cuda(),
-                    'size_map': torch.from_numpy(ort_dec_out[2]).cuda(),
-                    'offset_map': torch.from_numpy(ort_dec_out[3]).cuda(),
-                }
+                pred_box = torch.from_numpy(ort_out[1]).cuda().squeeze(0)  # (4,)
+                conf_score = torch.from_numpy(ort_out[4]).cuda()
+                pred_box = (pred_box * self.params.search_size / resize_factor).tolist()
             else:
                 enc_opt,feature_list,_ = self.network.forward_encoder(self.template_list,
-                                                       search_list,
-                                                       self.template_anno_list,
-                                                       self.text_src,
-                                                       self.task_index_batch,
+                                                       search_list=[search],
+                                                       template_anno_list=self.template_anno_list,
+                                                       text_src=self.text_src,
+                                                       task_index=self.task_index_batch,
                                                        )
-
                 out_dict = self.network.forward_decoder(feature=enc_opt)
+                pred_score_map = out_dict['score_map']
+                response = self.output_window * pred_score_map if self.cfg.TEST.WINDOW else pred_score_map
+                if 'size_map' in out_dict.keys():
+                    pred_boxes, conf_score = self.network.decoder.cal_bbox(response, out_dict['size_map'],
+                                                                           out_dict['offset_map'], return_score=True)
+                else:
+                    pred_boxes, conf_score = self.network.decoder.cal_bbox(response,
+                                                                           out_dict['offset_map'],
+                                                                           return_score=True)
+                pred_boxes = pred_boxes.view(-1, 4)
+                pred_box = (pred_boxes.mean(dim=0) * self.params.search_size / resize_factor).tolist()
 
-        # add hann windows
-        pred_score_map = out_dict['score_map']
-        if self.cfg.TEST.WINDOW == True: # for window penalty
-            response = self.output_window * pred_score_map
-        else:
-            response = pred_score_map
-        if 'size_map' in out_dict.keys():
-            pred_boxes, conf_score = self.network.decoder.cal_bbox(response, out_dict['size_map'],
-                                                                   out_dict['offset_map'], return_score=True)
-        else:
-            pred_boxes, conf_score = self.network.decoder.cal_bbox(response,
-                                                                   out_dict['offset_map'],
-                                                                   return_score=True)
-        pred_boxes = pred_boxes.view(-1, 4)
-        # Baseline: Take the mean of all pred boxes as the final result
-        pred_box = (pred_boxes.mean(dim=0) * self.params.search_size / resize_factor).tolist()  # (cx, cy, w, h) [0,1]
-        # get the final box result
         self.state = clip_box(self.map_box_back(pred_box, resize_factor), H, W, margin=10)
 
-        # update the template
-        # for debug
         if image.shape[-1] == 6:
             image_show = image[:,:,:3]
         else:
@@ -227,7 +199,7 @@ class UETrack(BaseTracker):
 
     def map_box_back_batch(self, pred_box: torch.Tensor, resize_factor: float):
         cx_prev, cy_prev = self.state[0] + 0.5 * self.state[2], self.state[1] + 0.5 * self.state[3]
-        cx, cy, w, h = pred_box.unbind(-1) # (N,4) --> (N,)
+        cx, cy, w, h = pred_box.unbind(-1)
         half_side = 0.5 * self.params.search_size / resize_factor
         cx_real = cx + (cx_prev - half_side)
         cy_real = cy + (cy_prev - half_side)
