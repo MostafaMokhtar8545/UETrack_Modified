@@ -75,10 +75,11 @@ class UETrackONNX(nn.Module):
             cls_tokens = body.cls_token.expand(B, -1, -1)
             xz = torch.cat([cls_tokens, xz], dim=1)
 
-        # Transformer blocks
+        # Transformer blocks (with shared relative position bias)
+        rel_pos_bias = body.rel_pos_bias() if body.rel_pos_bias is not None else None
         xz = body.pos_drop(xz)
         for blk in body.blocks[-body.num_main_blocks:]:
-            xz = blk(xz, None, None)
+            xz = blk(xz, None, rel_pos_bias)
 
         # Final norm
         xz = body.norm(xz)
