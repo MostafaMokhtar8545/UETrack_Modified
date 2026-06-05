@@ -40,6 +40,8 @@ PACKAGES = [
     'thop',
     'einops',
     'git+https://github.com/openai/CLIP.git',
+    'onnxscript',
+    'onnxruntime-gpu',
 ]
 
 
