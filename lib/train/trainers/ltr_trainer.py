@@ -430,7 +430,7 @@ class LTRTrainer_adapt(BaseTrainer):
             if key in ignore_fields:
                 continue
             if key == 'net':
-                net.load_state_dict(checkpoint_dict[key])
+                net.load_state_dict(checkpoint_dict[key], strict=False)
             elif key == 'adaptive_net':
                 adaptive_net.load_state_dict(checkpoint_dict[key], strict=False)
             elif key == 'optimizer':
