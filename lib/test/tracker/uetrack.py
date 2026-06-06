@@ -6,7 +6,6 @@ from lib.test.utils.hann import hann2d
 from lib.models.uetrack import build_uetrack_inference
 from lib.test.tracker.utils import Preprocessor
 from lib.utils.box_ops import clip_box
-import clip
 import numpy as np
 import os
 
@@ -210,6 +209,7 @@ class UETrack(BaseTracker):
             nlp_ids = torch.zeros(77, dtype=torch.long)
             nlp_masks = torch.zeros(77, dtype=torch.long)
         else:
+            import clip  # lazy — only when nlp is not None
             nlp_ids = clip.tokenize(nlp).squeeze(0)
             nlp_masks = (nlp_ids == 0).long()
         return nlp_ids, nlp_masks

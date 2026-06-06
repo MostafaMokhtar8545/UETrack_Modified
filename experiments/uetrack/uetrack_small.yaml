@@ -1,6 +1,6 @@
 DATA:
   MAX_SAMPLE_INTERVAL: 200         # Reduced from 400 — UAV sequences are shorter
-  MULTI_MODAL_LANGUAGE: True      # AICDATASET is RGB-only, no language annotations
+  MULTI_MODAL_LANGUAGE: False     # RGB-only AIC training — no text encoder needed
   MULTI_MODAL_VISION: True        # No depth/event modalities
   MEAN:
   - 0.485
@@ -35,8 +35,8 @@ DATA:
     - 1
     SAMPLE_PER_EPOCH: 5000
   USE_NLP:
-    TNL2K: True
-    OTB99_LANG: True
+    TNL2K: False
+    OTB99_LANG: False
 
 MODEL:
   ENCODER:
@@ -112,7 +112,7 @@ TEST:
   MULTI_MODAL_VISION:
     DEFAULT: True
   MULTI_MODAL_LANGUAGE:
-    DEFAULT: True
+    DEFAULT: False
   USE_NLP:
     DEFAULT: False
     TNL2K: True

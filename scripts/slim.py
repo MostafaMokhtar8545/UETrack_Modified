@@ -15,7 +15,7 @@ from collections import OrderedDict
 
 #  Config
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Go up one level from /scripts
-REMOVE_PREFIXES = ['text_encoder', 'adjust_layers', 'interface_text_proj']
+REMOVE_PREFIXES = ['text_encoder', 'interface_text_proj']
 OUTPUT_DIR = os.path.join(os.getcwd(), 'slim_model')
 OUTPUT_NAME     = 'uetrack_small_slim.pth.tar'
 KEEP_KEYS = ['epoch', 'net_type', 'net', 'net_info', 'settings']
