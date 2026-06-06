@@ -1,0 +1,9 @@
+# Lightweight distillation — lower KD and feature weights for gentle teacher influence
+#
+# Use when the teacher is much larger and you want to avoid overwhelming the student.
+# Combined with lower LR if fine-tuning from scratch.
+#
+TRAIN:
+  DISTILL_ENABLED: True
+  KD_WEIGHT: 1.0
+  FEAT_WEIGHT: 0.0005

@@ -102,6 +102,10 @@ def parse_args():
     parser.add_argument('--batch_size',   type=int,   default=None)
     parser.add_argument('--lr_drop_epoch', type=int,   default=None)
 
+    # Experiment override YAML
+    parser.add_argument('--experiment', type=str, default=None,
+                        help='Path to experiment YAML file with config overrides')
+
     # Debug / dry-run
     parser.add_argument('--debug', action='store_true',
                         help='Dry-run: print what would be staged/patched without touching anything')
@@ -282,7 +286,7 @@ def patch_local_file(val_dataset, datasets, dry_run=False):
         for line in lines:
             print(f'   {line.strip()}')
 
-# ─── YAML Overrides ────────────────────────────────────────────────────────────
+# ─── Config Overrides (in-memory, no file mutation) ────────────────────────────
 
 # Dataset name map for known paths / legacy partition keys
 _DATASET_NAME_MAP = {
@@ -294,66 +298,66 @@ _DATASET_NAME_MAP = {
 }
 
 def _infer_dataset_name(path, index):
-    """
-    Try to infer a DATASETS_NAME entry from the path basename.
-    Falls back to MTC_SOT_DS<N> if unrecognised.
-    """
+    """Infer a DATASETS_NAME entry from path basename. Falls back to MTC_SOT_DS<N>."""
     base = os.path.basename(path.rstrip('/'))
-    # Check known patterns
     for key, name in _DATASET_NAME_MAP.items():
         if key in base.lower():
             return name
     return f'MTC_SOT_DS{index}'
 
 
-def apply_yaml_overrides(lr, epochs, batch_size, lr_drop_epoch, teacher_path,
-                         datasets, ratios, dry_run=False):
-    import yaml
+def build_config_overrides(args, staged_teacher):
+    """
+    Build an overrides dict from CLI args (no file mutation).
+    
+    Returns a dict with optional keys:
+        'experiment_yaml' — path to an experiment YAML file
+        'values' — nested dict of direct key-value overrides
+    """
+    overrides = {}
 
-    yaml_path = os.path.join(REPO_DIR, 'experiments', SCRIPT_NAME, f'{CONFIG_NAME}.yaml')
+    # Pass experiment YAML path if provided
+    if args.experiment:
+        overrides['experiment_yaml'] = os.path.abspath(args.experiment)
 
-    dataset_names = [_infer_dataset_name(d, i+1) for i, d in enumerate(datasets)]
+    # Build direct value overrides from CLI args
+    dataset_names = [_infer_dataset_name(d, i+1) for i, d in enumerate(args.resolved_datasets)]
+    values = {
+        'DATA': {
+            'TRAIN': {
+                'DATASETS_NAME': dataset_names,
+                'DATASETS_RATIO': args.resolved_ratios,
+            }
+        },
+        'TRAIN': {
+            'TEACHER_PATH': staged_teacher,
+        },
+    }
 
-    if dry_run:
-        print('  [DRY-RUN] Would write YAML overrides:')
-        print(f'    DATASETS_NAME  → {dataset_names}')
-        print(f'    DATASETS_RATIO → {ratios}')
-        print(f'    TEACHER_PATH   → {teacher_path}')
-        if lr:         print(f'    LR             → {lr}')
-        if epochs:     print(f'    EPOCH          → {epochs}')
-        if batch_size:     print(f'    BATCH_SIZE     → {batch_size}')
-        if lr_drop_epoch:  print(f'    LR_DROP_EPOCH  → {lr_drop_epoch}')
-        return
+    if args.lr is not None:
+        values['TRAIN']['LR'] = args.lr
+    if args.epochs is not None:
+        values['TRAIN']['EPOCH'] = args.epochs
+    if args.batch_size is not None:
+        values['TRAIN']['BATCH_SIZE'] = args.batch_size
+    if args.lr_drop_epoch is not None:
+        values['TRAIN']['LR_DROP_EPOCH'] = args.lr_drop_epoch
 
-    if not os.path.exists(yaml_path):
-        print(f' YAML not found at {yaml_path} — skipping overrides')
-        return
+    overrides['values'] = values
 
-    with open(yaml_path, 'r') as f:
-        cfg = yaml.safe_load(f)
+    # Print summary
+    print('\n Config overrides:')
+    print(f'   DATASETS_NAME  → {dataset_names}')
+    print(f'   DATASETS_RATIO → {args.resolved_ratios}')
+    print(f'   TEACHER_PATH   → {staged_teacher}')
+    if args.lr:            print(f'   LR             → {args.lr}')
+    if args.epochs:        print(f'   EPOCH          → {args.epochs}')
+    if args.batch_size:    print(f'   BATCH_SIZE     → {args.batch_size}')
+    if args.lr_drop_epoch: print(f'   LR_DROP_EPOCH  → {args.lr_drop_epoch}')
+    if args.experiment:    print(f'   EXPERIMENT     → {args.experiment}')
+    print()
 
-    cfg['DATA']['TRAIN']['DATASETS_NAME']  = dataset_names
-    cfg['DATA']['TRAIN']['DATASETS_RATIO'] = ratios
-    cfg['TRAIN']['TEACHER_PATH'] = teacher_path
-    print(f' YAML: DATASETS_NAME  → {dataset_names}')
-    print(f' YAML: DATASETS_RATIO → {ratios}')
-    print(f' YAML: TEACHER_PATH   → {teacher_path}')
-
-    if lr is not None:
-        cfg['TRAIN']['LR'] = lr
-        print(f' YAML: LR → {lr}')
-    if epochs is not None:
-        cfg['TRAIN']['EPOCH'] = epochs
-        print(f' YAML: EPOCH → {epochs}')
-    if batch_size is not None:
-        cfg['TRAIN']['BATCH_SIZE'] = batch_size
-        print(f' YAML: BATCH_SIZE → {batch_size}')
-    if lr_drop_epoch is not None:
-        cfg['TRAIN']['LR_DROP_EPOCH'] = lr_drop_epoch
-        print(f' YAML: LR_DROP_EPOCH → {lr_drop_epoch}')
-
-    with open(yaml_path, 'w') as f:
-        yaml.dump(cfg, f, default_flow_style=False, sort_keys=False)
+    return overrides
 
 # ─── Main ──────────────────────────────────────────────────────────────────────
 
@@ -387,13 +391,7 @@ def main():
         datasets=args.resolved_datasets,
         dry_run=debug,
     )
-    apply_yaml_overrides(
-        args.lr, args.epochs, args.batch_size,
-        args.lr_drop_epoch, staged_teacher,
-        datasets=args.resolved_datasets,
-        ratios=args.resolved_ratios,
-        dry_run=debug,
-    )
+    overrides = build_config_overrides(args, staged_teacher)
 
     if debug:
         print('\n [DEBUG] Dry-run complete — no files were modified. Remove --debug to run for real.\n')
@@ -414,6 +412,7 @@ def main():
         save_dir=SAVE_DIR,
         base_seed=args.seed,
         use_lmdb=False,
+        overrides=overrides,
     )
 
 if __name__ == '__main__':

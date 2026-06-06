@@ -1,0 +1,10 @@
+# Enable distillation with the base YAML's weights (KD_WEIGHT=5.0, FEAT_WEIGHT=0.002)
+#
+# Usage:
+#   python scripts/train.py ... --experiment experiments/uetrack/distill-on.yaml
+#
+# This toggles DISTILL_ENABLED=True. Everything else (weights, layers, teacher)
+# comes from the base YAML (uetrack_small.yaml) which already has reasonable defaults.
+#
+TRAIN:
+  DISTILL_ENABLED: True

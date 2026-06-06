@@ -96,6 +96,9 @@ cfg.TRAIN.KD_WEIGHT = 5.0
 cfg.TRAIN.FEAT_WEIGHT = 0.2
 cfg.TRAIN.FEAT_HEAD_WEIGHT = 1.0
 cfg.TRAIN.TEACHER_PATH = ""
+# DISTILL toggles — flags for distillation experimentation
+cfg.TRAIN.DISTILL_ENABLED = False     # master switch: True runs compute_losses_distill, False zeros losses
+cfg.TRAIN.DISTILL_FEAT_NORM = False   # feature normalization inside compute_losses_distill
 # DATA
 cfg.DATA = edict()
 cfg.DATA.MEAN = [0.485, 0.456, 0.406]

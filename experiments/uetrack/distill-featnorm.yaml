@@ -1,0 +1,13 @@
+# Distillation with feature normalization enabled
+#
+# Feature normalization (L2 on feature vectors before MSE) can help when teacher/student
+# feature magnitudes differ significantly. Often requires higher FEAT_WEIGHT since
+# normalised vectors live on the unit hypersphere.
+#
+# Usage:
+#   python scripts/train.py ... --experiment experiments/uetrack/distill-featnorm.yaml
+#
+TRAIN:
+  DISTILL_ENABLED: True
+  DISTILL_FEAT_NORM: True
+  FEAT_WEIGHT: 100.0      # Normalised features need higher weight — try 50–200

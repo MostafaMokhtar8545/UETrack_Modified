@@ -23,12 +23,15 @@ def init_seeds(seed):
     torch.backends.cudnn.benchmark = False
 
 
-def run_training(script_name, config_name, cudnn_benchmark=True, local_rank=-1, save_dir=None, base_seed=None, use_lmdb=False):
+def run_training(script_name, config_name, cudnn_benchmark=True, local_rank=-1, save_dir=None, base_seed=None, use_lmdb=False, overrides=None):
     """Run the train script.
     args:
         script_name: Name of emperiment in the "experiments/" folder.
         config_name: Name of the yaml file in the "experiments/<script_name>".
         cudnn_benchmark: Use cudnn benchmark or not (default is True).
+        overrides: dict with optional keys:
+            'experiment_yaml' — path to an experiment YAML file to merge on top of base config
+            'values' — nested dict of direct key-value overrides (same nesting as YAML)
     """
     if save_dir is None:
         print("save_dir dir is not given. Use the default dir instead.")
@@ -52,6 +55,8 @@ def run_training(script_name, config_name, cudnn_benchmark=True, local_rank=-1, 
     settings.local_rank = local_rank
     settings.save_dir = os.path.abspath(save_dir)
     settings.use_lmdb = use_lmdb
+    if overrides is not None:
+        settings.overrides = overrides
     prj_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), "../.."))
     settings.cfg_file = os.path.join(prj_dir, 'experiments/%s/%s.yaml' % (script_name, config_name))
     expr_module = importlib.import_module('lib.train.train_script')

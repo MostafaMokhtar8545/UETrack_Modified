@@ -159,18 +159,18 @@ class UETrack_Actor(BaseActor):
         ac_middle = [active_layer[:, i, 0].contiguous().float().view(-1) for i in range(active_layer.shape[1])]
         loss_adapt += max(0, pred_boxes_adapt.shape[0] / 2 - sum(ac_middle[-1]))
 
-        # disable distillation:
-        kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
-        feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
-        alpha_rate = 0.0
-
-        # enable distillation
-        # kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
+        # Distillation — controlled by config flag
+        if self.cfg.TRAIN.DISTILL_ENABLED:
+            kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
+        else:
+            kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+            feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
+            alpha_rate = 0.0
 
         # weighted sum
-        loss = (loss +
-                self.loss_weight['kd'] * kd_loss +
-                self.loss_weight['feat'] * feat_loss)
+        kd_weighted = self.loss_weight['kd'] * kd_loss
+        feat_weighted = self.loss_weight['feat'] * feat_loss
+        loss = (loss + kd_weighted + feat_weighted)
 
         if return_status:
             mean_iou = iou.detach().mean()
@@ -184,17 +184,19 @@ class UETrack_Actor(BaseActor):
             iou_teacher_when_distilled = iou_teacher[choose_index].mean().item() if choose_index.any() else 0.0
             iou_teacher_when_skipped = iou_teacher[skip_index].mean().item() if skip_index.any() else 0.0
 
+            supervised_loss = (self.loss_weight['giou'] * giou_loss +
+                               self.loss_weight['l1'] * l1_loss +
+                               self.loss_weight['focal'] * location_loss +
+                               self.loss_weight['task_cls'] * task_cls_loss)
+            distill_loss = kd_weighted + feat_weighted
+            distill_frac = distill_loss.item() / (loss.item() + 1e-8)
+
             status = {"Loss/total": loss.item(),
-                    "Loss/supervised": (self.loss_weight['giou'] * giou_loss +
-                                            self.loss_weight['l1'] * l1_loss +
-                                            self.loss_weight['focal'] * location_loss +
-                                            self.loss_weight['task_cls'] * task_cls_loss).item(),
-                    "Loss/giou": giou_loss.item(),
-                    "Loss/l1": l1_loss.item(),
-                    "Loss/location": location_loss.item(),
-                    "Loss/task_class": task_cls_loss.item(),
-                    "Loss/kd": kd_loss.item(),
-                    "Loss/feat": (self.loss_weight['feat'] * feat_loss).item(),
+                    "Loss/supervised": supervised_loss.item(),
+                    "Loss/distill": distill_loss.item(),
+                    "Loss/distill_frac": distill_frac,
+                    "Loss/kd": kd_weighted.item(),
+                    "Loss/feat": feat_weighted.item(),
                     "loss_adaptive": loss_adapt.item(),
                     "IoU_student": mean_iou.item(),
                     "IoU_teacher": mean_iou_teacher.item(),
@@ -238,9 +240,9 @@ class UETrack_Actor(BaseActor):
             for feat in range(len(feature_list_teacher))]
         feat_loss_list = []
         for ft_i, fs_i in zip(feature_list_teacher_, feature_list_student_):
-            # enable normalization
-            # ft_i = F.normalize(ft_i, dim=-1)
-            # fs_i = F.normalize(fs_i, dim=-1)
+            if self.cfg.TRAIN.DISTILL_FEAT_NORM:
+                ft_i = F.normalize(ft_i, dim=-1)
+                fs_i = F.normalize(fs_i, dim=-1)
             feat_loss_i = F.mse_loss(ft_i, fs_i)
             feat_loss_list.append(feat_loss_i)
         feat_loss_list = [feat_loss_list[each_kd] * feature_list_student[0][middle_choose_list[each_kd] > 0.5].size(0) / feature_list_student[0].size(0) if

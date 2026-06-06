@@ -1,2 +1,10 @@
 markdowns/
 AGENTS.md
+
+# Python bytecode cache
+__pycache__/
+*.pyc
+
+# Auto-generated dataset path stubs
+lib/train/admin/local.py
+lib/test/evaluation/local.py

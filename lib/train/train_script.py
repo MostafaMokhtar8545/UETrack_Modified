@@ -1,4 +1,5 @@
 import os
+import yaml
 # loss function related
 from lib.utils.box_ops import giou_loss
 from torch.nn.functional import l1_loss
@@ -17,6 +18,37 @@ from lib.utils.focal_loss import FocalLoss
 import importlib
 
 
+def _merge_overrides(cfg, config_module, overrides):
+    """Apply experiment overrides to cfg after the base YAML has been loaded.
+    
+    Args:
+        cfg: the edict config object (mutated in-place).
+        config_module: the imported config module (provides edict + _update_config).
+        overrides: dict with optional keys:
+            'experiment_yaml' — path to an experiment YAML file
+            'values' — nested dict of direct key-value overrides
+    """
+    if overrides is None:
+        return
+
+    # 1. Experiment YAML override (load file, merge on top of cfg)
+    exp_yaml = overrides.get('experiment_yaml')
+    if exp_yaml and os.path.exists(exp_yaml):
+        with open(exp_yaml) as f:
+            exp_cfg = yaml.safe_load(f)
+        if exp_cfg:
+            print(f'\n Applying experiment overrides from: {exp_yaml}')
+            print(yaml.dump(exp_cfg, default_flow_style=False).rstrip())
+            config_module._update_config(cfg, config_module.edict(exp_cfg))
+
+    # 2. Direct key-value overrides (CLI args)
+    values = overrides.get('values')
+    if values:
+        print('\n Applying CLI overrides:')
+        print(yaml.dump(values, default_flow_style=False).rstrip())
+        config_module._update_config(cfg, config_module.edict(values))
+
+
 def run(settings):
     settings.description = 'Training script for Goku series'
 
@@ -26,6 +58,8 @@ def run(settings):
     config_module = importlib.import_module("lib.config.%s.config" % settings.script_name)
     cfg = config_module.cfg # generate cfg from lib.config
     config_module.update_config_from_file(settings.cfg_file) #update cfg from experiments
+    # Apply runtime overrides (CLI args / experiment YAML) on top of base config
+    _merge_overrides(cfg, config_module, getattr(settings, 'overrides', None))
     if settings.local_rank in [-1, 0]:
         print("New configuration is shown below.")
         for key in cfg.keys():

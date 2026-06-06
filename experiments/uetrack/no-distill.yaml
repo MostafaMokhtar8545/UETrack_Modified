@@ -1,0 +1,7 @@
+# Baseline: no distillation (same as omitting --experiment entirely)
+#
+# Use this to explicitly verify distillation is off:
+#   python scripts/train.py ... --experiment experiments/uetrack/no-distill.yaml
+#
+TRAIN:
+  DISTILL_ENABLED: False

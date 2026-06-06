@@ -1,0 +1,10 @@
+# Heavy distillation — aggressive teacher signal
+#
+# Use when you're confident the teacher generalises well and want maximum transfer.
+# Combines high KD + feature + head weights. May overfit to teacher errors.
+#
+TRAIN:
+  DISTILL_ENABLED: True
+  KD_WEIGHT: 10.0
+  FEAT_WEIGHT: 0.01
+  FEAT_HEAD_WEIGHT: 5.0
