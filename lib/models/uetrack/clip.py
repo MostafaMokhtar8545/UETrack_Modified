@@ -1,3 +1,4 @@
+import os
 import torch
 import torch.nn as nn
 from timm.models.layers import trunc_normal_
@@ -17,6 +18,9 @@ class TextEncoder(nn.Module):
         else:
             self.clip = None
             clip_embed_dim = CLIP_EMBED_DIM
+            # Load cached zero-text CLIP embedding so forward() doesn't need CLIP
+            cache_path = os.path.join(os.path.dirname(__file__), '..', '..', 'train', 'actors', 'zero_text_embed_raw.pth')
+            self.register_buffer('cached_src', torch.load(cache_path, map_location='cpu', weights_only=True))
         self.textencoder_dim = clip_embed_dim
         self.norm1 = nn.LayerNorm(clip_embed_dim)
         self.text_proj = nn.Linear(clip_embed_dim, out_channel)
@@ -28,10 +32,11 @@ class TextEncoder(nn.Module):
     def dtype(self):
         return self.text_proj.weight.dtype
 
-    def forward(self, text_data, pre_encoded=False):
-        if self.lazy and pre_encoded:
-            # text_data is already a raw CLIP embedding — skip encode_text
-            text_src = text_data
+    def forward(self, text_data):
+        if self.lazy:
+            # text_data token IDs are ignored — use cached embedding broadcast to batch
+            batch = text_data.shape[0]
+            text_src = self.cached_src.expand(batch, -1).type(self.dtype)
         else:
             text_src = self.clip.encode_text(text_data).type(self.dtype)
         text_src_teacher = self.text_proj(text_src)

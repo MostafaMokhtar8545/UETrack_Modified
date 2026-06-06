@@ -1,4 +1,3 @@
-import os
 from . import BaseActor
 from lib.utils.box_ops import box_cxcywh_to_xyxy, box_xywh_to_xyxy, box_xyxy_to_cxcywh, box_cxcywh_to_xyxy, box_iou
 import torch
@@ -24,12 +23,6 @@ class UETrack_Actor(BaseActor):
         self.dist_dict = {'TEMPERATURE':cfg.TRAIN.TEMPERATURE}
         print ('Distill Setting: ', f'TEMPERATURE: {self.dist_dict["TEMPERATURE"]}' )
 
-        # Load cached zero-text embedding (avoids loading CLIP)
-        if self.multi_modal_language:
-            cache_path = os.path.join(os.path.dirname(__file__), 'zero_text_embed_raw.pth')
-            self.text_embed_cache = torch.load(cache_path, map_location='cpu', weights_only=True)
-            print(f'  [actor] Loaded cached text embedding from {cache_path}')
-
 
     def __call__(self, data):
         """
@@ -54,14 +47,9 @@ class UETrack_Actor(BaseActor):
         template_anno_list = data['template_anno'].view(-1, *data['template_anno'].shape[2:]).split(b,dim=0)
 
         if self.multi_modal_language:
-            # Use cached zero-text embedding — no CLIP load, no text_encoder forward
-            ref = self.net_teacher.text_encoder.text_proj.weight
-            cached = self.text_embed_cache.to(device=ref.device, dtype=ref.dtype)
-            # Teacher is never DDP-wrapped
-            text_src_teacher = self.net_teacher.text_encoder.text_proj(cached).unsqueeze(1)
-            # Student might be DDP-wrapped
-            student_net = self.net.module if hasattr(self.net, 'module') else self.net
-            text_src_student = student_net.interface_text_proj(cached).unsqueeze(1)
+            text = data['nlp_ids'].permute (1,0)
+            text_src_teacher,text_src = self.net_teacher(text_data=text, mode='text')
+            text_src_student = self.net(text_src=text_src,mode='text')
         else:
             text_src_teacher = None
             text_src_student = None
