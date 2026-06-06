@@ -2,34 +2,51 @@ import torch
 import torch.nn as nn
 from timm.models.layers import trunc_normal_
 
+CLIP_EMBED_DIM = 768  # ViT-L/14 text embedding dimension (hardcoded so lazy init doesn't need CLIP)
+
+
 class TextEncoder(nn.Module):
-    def __init__(self, type, out_channel):
+    def __init__(self, type, out_channel, lazy=True):
         super().__init__()
-        import clip  # lazy — never imported when MULTI_MODAL_LANGUAGE=False
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        # device = "cpu"
-        self.clip, self.preprocess = clip.load(type, device=device)
-        clip_embed_dim = self.clip.text_projection.size(1)
+        self.lazy = lazy
+        if not lazy:
+            import clip
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            self.clip, self.preprocess = clip.load(type, device=device)
+            clip_embed_dim = self.clip.text_projection.size(1)
+        else:
+            self.clip = None
+            clip_embed_dim = CLIP_EMBED_DIM
         self.textencoder_dim = clip_embed_dim
         self.norm1 = nn.LayerNorm(clip_embed_dim)
         self.text_proj = nn.Linear(clip_embed_dim, out_channel)
         self.norm2 = nn.LayerNorm(out_channel)
         trunc_normal_(self.text_proj.weight, std=.02)
         nn.init.constant_(self.text_proj.bias, 0)
+
     @property
     def dtype(self):
         return self.text_proj.weight.dtype
-    def forward(self, text_data):
-        text_src = self.clip.encode_text(text_data).type(self.dtype)
+
+    def forward(self, text_data, pre_encoded=False):
+        if self.lazy and pre_encoded:
+            # text_data is already a raw CLIP embedding — skip encode_text
+            text_src = text_data
+        else:
+            text_src = self.clip.encode_text(text_data).type(self.dtype)
         text_src_teacher = self.text_proj(text_src)
         text_src_teacher = text_src_teacher.unsqueeze(1)
-        return text_src_teacher,text_src
+        return text_src_teacher, text_src
 
-def build_textencoder(cfg, teacher_encoder, enabled=True):
+
+def build_textencoder(cfg, teacher_encoder, enabled=True, lazy=True):
     if not enabled:
         print("  [clip] build_textencoder called but CLIP is disabled — skipping")
         return None
+    if lazy:
+        print("  [clip] Building text_encoder in lazy mode (no CLIP load, text_proj only)")
+        teacher_encoder_num_channels_enc = teacher_encoder.num_channels
+        return TextEncoder(cfg.MODEL.TEXT_ENCODER.TYPE, teacher_encoder_num_channels_enc, lazy=True)
     print("  [clip] WARNING: CLIP is being loaded!")
     teacher_encoder_num_channels_enc = teacher_encoder.num_channels
-    model = TextEncoder(cfg.MODEL.TEXT_ENCODER.TYPE, teacher_encoder_num_channels_enc)
-    return model
+    return TextEncoder(cfg.MODEL.TEXT_ENCODER.TYPE, teacher_encoder_num_channels_enc, lazy=False)

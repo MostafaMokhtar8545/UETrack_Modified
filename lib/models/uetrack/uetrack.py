@@ -297,7 +297,7 @@ def build_uetrack(cfg):
 
     #both
     if cfg.DATA.MULTI_MODAL_LANGUAGE:
-        text_encoder = build_textencoder(cfg, teacher_encoder)
+        text_encoder = build_textencoder(cfg, teacher_encoder, lazy=True)  # no CLIP load, only text_proj
     else:
         text_encoder = None
 
