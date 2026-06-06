@@ -27,8 +27,7 @@ class UETrack_Actor(BaseActor):
         # Load cached zero-text embedding (avoids loading CLIP)
         if self.multi_modal_language:
             cache_path = os.path.join(os.path.dirname(__file__), 'zero_text_embed_raw.pth')
-            raw = torch.load(cache_path, map_location='cpu', weights_only=True)
-            self.register_buffer('text_embed_cache', raw)
+            self.text_embed_cache = torch.load(cache_path, map_location='cpu', weights_only=True)
             print(f'  [actor] Loaded cached text embedding from {cache_path}')
 
 
@@ -56,8 +55,8 @@ class UETrack_Actor(BaseActor):
 
         if self.multi_modal_language:
             # Use cached zero-text embedding — no CLIP load, no text_encoder forward
-            dtype = next(self.parameters()).dtype
-            cached = self.text_embed_cache.to(dtype=dtype)
+            ref = self.net_teacher.text_encoder.text_proj.weight
+            cached = self.text_embed_cache.to(device=ref.device, dtype=ref.dtype)
             # Teacher is never DDP-wrapped
             text_src_teacher = self.net_teacher.text_encoder.text_proj(cached).unsqueeze(1)
             # Student might be DDP-wrapped
