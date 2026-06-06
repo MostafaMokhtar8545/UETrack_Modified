@@ -52,6 +52,7 @@ def make_slim(ckpt_path: str):
     # Build slim checkpoint 
     slim_ckpt = {k: ckpt[k] for k in KEEP_KEYS}
     slim_ckpt['net'] = cleaned_net
+    slim_ckpt['epoch'] = 0  # reset epoch — optimizer is stripped so continued training doesn't make sense
 
     torch.save(slim_ckpt, output_path)
 

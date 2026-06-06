@@ -461,21 +461,25 @@ class LTRTrainer_adapt(BaseTrainer):
         self.best_epoch_in_window = checkpoint_dict.get('best_epoch_in_window', -1)
 
         if 'epoch' in fields:
-            saved_lrs = [group['lr'] for group in checkpoint_dict['optimizer']['param_groups']]
-            saved_lrs_adapt = [group['lr'] for group in checkpoint_dict['optimizer_adapt']['param_groups']]
+            if 'optimizer' in checkpoint_dict:
+                saved_lrs = [group['lr'] for group in checkpoint_dict['optimizer']['param_groups']]
+                for group, lr in zip(self.optimizer.param_groups, saved_lrs):
+                    group['lr'] = lr
+                if self.lr_scheduler is not None:
+                    self.lr_scheduler.last_epoch = self.epoch
+                    self.lr_scheduler._last_lr = saved_lrs
+            else:
+                print('  No optimizer state in checkpoint — skipping LR restore')
 
-            for group, lr in zip(self.optimizer.param_groups, saved_lrs):
-                group['lr'] = lr
-            for group, lr in zip(self.optimizer_adapt.param_groups, saved_lrs_adapt):
-                group['lr'] = lr
-
-            if self.lr_scheduler is not None:
-                self.lr_scheduler.last_epoch = self.epoch
-                self.lr_scheduler._last_lr = saved_lrs
-
-            if self.lr_scheduler_adapt is not None:
-                self.lr_scheduler_adapt.last_epoch = self.epoch
-                self.lr_scheduler_adapt._last_lr = saved_lrs_adapt
+            if 'optimizer_adapt' in checkpoint_dict:
+                saved_lrs_adapt = [group['lr'] for group in checkpoint_dict['optimizer_adapt']['param_groups']]
+                for group, lr in zip(self.optimizer_adapt.param_groups, saved_lrs_adapt):
+                    group['lr'] = lr
+                if self.lr_scheduler_adapt is not None:
+                    self.lr_scheduler_adapt.last_epoch = self.epoch
+                    self.lr_scheduler_adapt._last_lr = saved_lrs_adapt
+            else:
+                print('  No optimizer_adapt state in checkpoint — skipping LR restore')
 
             # print(f" LR restored: optimizer={saved_lrs}, adapt={saved_lrs_adapt}")
 
