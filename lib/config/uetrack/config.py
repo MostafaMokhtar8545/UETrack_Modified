@@ -68,7 +68,7 @@ cfg.TRAIN.WEIGHT_DECAY = 0.0001
 cfg.TRAIN.EPOCH = 180
 cfg.TRAIN.LR_DROP_EPOCH = 144
 cfg.TRAIN.BATCH_SIZE = 32
-cfg.TRAIN.NUM_WORKER = 8
+cfg.TRAIN.NUM_WORKER = 4
 cfg.TRAIN.OPTIMIZER = "ADAMW"
 cfg.TRAIN.ENCODER_MULTIPLIER = 0.1  # encoder's LR = this factor * LR
 cfg.TRAIN.FREEZE_ENCODER = False # for freezing the parameters of encoder

@@ -6,8 +6,7 @@ from lib.train.admin import TensorboardWriter
 import torch
 import time
 from torch.utils.data.distributed import DistributedSampler
-from torch.cuda.amp import autocast
-from torch.cuda.amp import GradScaler
+from torch.amp import autocast, GradScaler
 import lib.utils.misc as misc
 from lib.train.admin import multigpu
 import glob
@@ -43,7 +42,7 @@ class LTRTrainer(BaseTrainer):
         self.settings = settings
         self.use_amp = use_amp
         if use_amp:
-            self.scaler = GradScaler()
+            self.scaler = GradScaler('cuda')
 
     def _set_default_settings(self):
         # Dict of all default values
@@ -209,7 +208,7 @@ class LTRTrainer_adapt(BaseTrainer):
         self.settings = settings
         self.use_amp = use_amp
         if use_amp:
-            self.scaler = GradScaler()
+            self.scaler = GradScaler('cuda')
 
         self.optimizer_adapt = optimizer_adapt
         self.lr_scheduler_adapt = lr_scheduler_adapt
@@ -599,7 +598,7 @@ class LTRTrainer_adapt(BaseTrainer):
             if not self.use_amp:
                 loss, loss_adapt, stats = self.actor(data)
             else:
-                with autocast():
+                with autocast('cuda'):
                     loss, loss_adapt, stats = self.actor(data)
 
             if loader.training:

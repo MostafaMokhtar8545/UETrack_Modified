@@ -5,7 +5,7 @@ from torch.autograd import Variable
 import time
 
 def sample_gumbel(shape, eps=1e-20):
-    U = torch.cuda.FloatTensor(shape).uniform_()
+    U = torch.empty(shape, dtype=torch.float, device='cuda').uniform_()
     return -Variable(torch.log(-torch.log(U + eps) + eps))
 
 def gumbel_softmax_sample(logits, temperature):
