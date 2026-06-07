@@ -87,7 +87,6 @@ class uetrack_opt(UETrack):
             'dynamic_expansion': self.params.init_dynamic_expansion,
             'currently_lost': False,
             'size_history': [],    # rolling buffer of (obs_w, obs_h) for trend detection
-            'just_recovered': False,  # set True on lost→found transition for EMA hard reset
         }
 
     def _apply_opt_config(self):
@@ -184,7 +183,6 @@ class uetrack_opt(UETrack):
         else:
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['currently_lost'] = False
-                self.temporal_state['just_recovered'] = True   # signal EMA to hard-reset on next call
                 self.temporal_state['size_history'] = []       # stale history from before loss is useless
                 recovery_blend = self.params.psr_recovery_blend
                 self.temporal_state['hist_psr'] = (
@@ -484,19 +482,6 @@ class uetrack_opt(UETrack):
         hist_conf = self.temporal_state.get('hist_max_conf', 1.0)
         self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * self.params.hist_conf_decay)
 
-        # --- Recovery hard reset ---
-        # If the tracker just recovered from a lost state, the frozen EMA size is stale.
-        # The object may have changed size during the lost period (moved closer/farther,
-        # camera panned, etc.). Hard-reset to the current observation instead of resuming
-        # from potentially wrong frozen values. Also clear size history — it's from before
-        # the loss and no longer reflects the current object state.
-        if self.temporal_state.get('just_recovered', False):
-            self.temporal_state['w_ema'] = obs_w
-            self.temporal_state['h_ema'] = obs_h
-            self.temporal_state['just_recovered'] = False
-            self.temporal_state['size_history'] = []
-            return obs_w, obs_h
-
         # --- Always-on size trend detection ---
         # Maintain a rolling buffer of the last 5 raw (obs_w, obs_h) predictions.
         # If size has been moving consistently in one direction for 3+ frames AND
@@ -649,4 +634,3 @@ class uetrack_opt(UETrack):
 
 def get_tracker_class():
     return uetrack_opt
-         
