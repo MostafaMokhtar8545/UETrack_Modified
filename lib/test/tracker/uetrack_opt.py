@@ -86,6 +86,7 @@ class uetrack_opt(UETrack):
             'lost_count': 0,
             'dynamic_expansion': self.params.init_dynamic_expansion,
             'currently_lost': False,
+            'size_history': [],    # rolling buffer of (obs_w, obs_h) for trend detection
         }
 
     def _apply_opt_config(self):
@@ -194,11 +195,8 @@ class uetrack_opt(UETrack):
 
         # [EXP A] Test-Time Augmentation
         tta_thresh = self.params.tta_conf_thresh
-        tta_size_confidence = None  # only populated when TTA actually runs
         if self.opt_flags.get('use_tta', False) and max_conf < tta_thresh:
-            pred_score_map, tta_size_confidence = self._conditional_tta(
-                image, pred_score_map, current_expansion, out_dict
-            )
+            pred_score_map = self._conditional_tta(image, pred_score_map, current_expansion)
             max_conf = torch.max(pred_score_map).item()
 
         # [EXP B] Adaptive Window Penalty
@@ -243,8 +241,7 @@ class uetrack_opt(UETrack):
         if self.opt_flags.get('use_ema', False):
             if is_smooth_momentum:
                 pred_box[2], pred_box[3] = self._adaptive_ema_scale(
-                    pred_box[2], pred_box[3], max_conf, internal_psr,
-                    size_confidence=tta_size_confidence
+                    pred_box[2], pred_box[3], max_conf, internal_psr
                 )
             else:
                 self.temporal_state['w_ema'] = pred_box[2]
@@ -476,15 +473,33 @@ class uetrack_opt(UETrack):
         except RuntimeError:
             return torch.zeros(2, device=heatmap.device)
 
-    def _adaptive_ema_scale(self, obs_w, obs_h, conf_score, internal_psr, size_confidence=None):
+    def _adaptive_ema_scale(self, obs_w, obs_h, conf_score, internal_psr):
         hist_conf = self.temporal_state.get('hist_max_conf', 1.0)
         self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * self.params.hist_conf_decay)
+
+        # --- Always-on size trend detection ---
+        # 5-frame rolling buffer of raw (obs_w, obs_h) predictions.
+        # If size moves consistently in one direction for 3+ frames AND
+        # confidence is reasonable, treat as a genuine scale change.
+        size_history = self.temporal_state['size_history']
+        size_history.append((obs_w, obs_h))
+        if len(size_history) > 5:
+            size_history.pop(0)
+
+        size_is_trending = False
+        if len(size_history) >= 3 and conf_score > 0.4:
+            ws = [s[0] for s in size_history]
+            hs = [s[1] for s in size_history]
+            w_diffs = [ws[i + 1] - ws[i] for i in range(len(ws) - 1)]
+            h_diffs = [hs[i + 1] - hs[i] for i in range(len(hs) - 1)]
+            w_trending = all(d > 0 for d in w_diffs) or all(d < 0 for d in w_diffs)
+            h_trending = all(d > 0 for d in h_diffs) or all(d < 0 for d in h_diffs)
+            size_is_trending = w_trending and h_trending
 
         # --- Gate decision ---
         freeze_memory = False
 
         if self.temporal_state['currently_lost']:
-            # Still lost this frame — freeze, don't corrupt EMA with bad detections
             freeze_memory = True
         else:
             prev_w, prev_h = self.temporal_state['w_ema'], self.temporal_state['h_ema']
@@ -496,24 +511,17 @@ class uetrack_opt(UETrack):
             gate_area_min = self.params.ema_gate_area_min
 
             if area_ratio > gate_area_max or area_ratio < gate_area_min:
-                # Big area jump detected. Accept only if TTA passes agree on size.
-                tta_agrees = (size_confidence is not None and size_confidence > 0.75)
-                if tta_agrees:
-                    freeze_memory = False   # TTA confirms size — accept it
+                # Big area jump — accept only if size has been trending consistently.
+                if size_is_trending:
+                    freeze_memory = False   # genuine scale change — accept it
                 else:
-                    freeze_memory = True    # no TTA agreement — freeze
+                    freeze_memory = True    # no trend evidence — freeze
 
         if freeze_memory:
             return self.temporal_state['w_ema'], self.temporal_state['h_ema']
 
-        # --- Confidence-adaptive alpha ---
-        # Base alpha driven by center confidence (existing behaviour).
-        # Additionally soften alpha when TTA passes agree on size: if the model
-        # is consistently predicting the same size from multiple scales, trust it
-        # and let the EMA adapt faster (lower alpha = more weight on new obs).
+        # --- Confidence-adaptive alpha (original behaviour) ---
         alpha = self.params.ema_alpha_base + (1.0 - conf_score) * self.params.ema_conf_alpha_gain
-        if size_confidence is not None:
-            alpha = alpha * (1.0 - size_confidence * 0.5)
         alpha = max(0.0, min(alpha, self.params.ema_alpha_max))
 
         w_smooth = alpha * prev_w + (1.0 - alpha) * obs_w
@@ -524,7 +532,7 @@ class uetrack_opt(UETrack):
 
         return w_smooth, h_smooth
 
-    def _conditional_tta(self, image, base_heatmap, current_expansion, base_out_dict):
+    def _conditional_tta(self, image, base_heatmap, current_expansion):
         step = self.params.tta_scale_step
         out_down, _, _ = self._forward_pass_local(image, scale_factor=current_expansion * (1.0 - step))
         out_up, _, _ = self._forward_pass_local(image, scale_factor=current_expansion * (1.0 + step))
@@ -534,42 +542,7 @@ class uetrack_opt(UETrack):
 
         stacked_hms = torch.cat([base_heatmap, hm_down_aligned, hm_up_aligned], dim=0)
         fused_heatmap, _ = torch.max(stacked_hms, dim=0, keepdim=True)
-
-        # Decode box sizes from all 3 scale passes and measure their agreement.
-        # High agreement = model is confident about size despite low center conf.
-        # Low agreement = size is genuinely ambiguous, keep EMA conservative.
-        try:
-            size_key = 'size_map' if 'size_map' in base_out_dict else None
-
-            def _decode_wh(out):
-                if size_key:
-                    boxes, _ = self.network.decoder.cal_bbox(
-                        out['score_map'], out[size_key], out['offset_map'], return_score=True)
-                else:
-                    boxes, _ = self.network.decoder.cal_bbox(
-                        out['score_map'], out['offset_map'], return_score=True)
-                b = boxes.view(-1, 4)
-                return b[0, 2].item(), b[0, 3].item()
-
-            w_base, h_base = _decode_wh(base_out_dict)
-            w_down, h_down = _decode_wh(out_down)
-            w_up,   h_up   = _decode_wh(out_up)
-
-            w_vals = [w_base, w_down, w_up]
-            h_vals = [h_base, h_down, h_up]
-            w_mean = sum(w_vals) / 3.0
-            h_mean = sum(h_vals) / 3.0
-            w_std  = (sum((v - w_mean) ** 2 for v in w_vals) / 3.0) ** 0.5
-            h_std  = (sum((v - h_mean) ** 2 for v in h_vals) / 3.0) ** 0.5
-
-            # Coefficient of variation: scale-invariant disagreement measure
-            size_cv = (w_std / (w_mean + 1e-6) + h_std / (h_mean + 1e-6)) / 2.0
-            # Map to [0, 1]: 0 = total disagreement, 1 = perfect agreement
-            size_confidence = 1.0 / (1.0 + size_cv)
-        except Exception:
-            size_confidence = None
-
-        return fused_heatmap, size_confidence
+        return fused_heatmap
 
     def _align_heatmap(self, hm, scale_factor):
         theta = torch.tensor([[scale_factor, 0.0, 0.0], [0.0, scale_factor, 0.0]],
