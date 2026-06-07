@@ -86,7 +86,6 @@ class uetrack_opt(UETrack):
             'lost_count': 0,
             'dynamic_expansion': self.params.init_dynamic_expansion,
             'currently_lost': False,
-            'size_history': [],    # rolling buffer of (obs_w, obs_h) for trend detection
         }
 
     def _apply_opt_config(self):
@@ -183,7 +182,6 @@ class uetrack_opt(UETrack):
         else:
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['currently_lost'] = False
-                self.temporal_state['size_history'] = []       # stale history from before loss is useless
                 recovery_blend = self.params.psr_recovery_blend
                 self.temporal_state['hist_psr'] = (
                     (1.0 - recovery_blend) * self.temporal_state['hist_psr']
@@ -482,26 +480,6 @@ class uetrack_opt(UETrack):
         hist_conf = self.temporal_state.get('hist_max_conf', 1.0)
         self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * self.params.hist_conf_decay)
 
-        # --- Always-on size trend detection ---
-        # Maintain a rolling buffer of the last 5 raw (obs_w, obs_h) predictions.
-        # If size has been moving consistently in one direction for 3+ frames AND
-        # the model has been reasonably confident, we treat it as a genuine scale
-        # change rather than noise — even if the area jump looks large.
-        size_history = self.temporal_state['size_history']
-        size_history.append((obs_w, obs_h))
-        if len(size_history) > 5:
-            size_history.pop(0)
-
-        size_is_trending = False
-        if len(size_history) >= 3 and conf_score > 0.4:
-            ws = [s[0] for s in size_history]
-            hs = [s[1] for s in size_history]
-            w_diffs = [ws[i + 1] - ws[i] for i in range(len(ws) - 1)]
-            h_diffs = [hs[i + 1] - hs[i] for i in range(len(hs) - 1)]
-            w_trending = all(d > 0 for d in w_diffs) or all(d < 0 for d in w_diffs)
-            h_trending = all(d > 0 for d in h_diffs) or all(d < 0 for d in h_diffs)
-            size_is_trending = w_trending and h_trending
-
         # --- Gate decision ---
         freeze_memory = False
 
@@ -518,16 +496,12 @@ class uetrack_opt(UETrack):
             gate_area_min = self.params.ema_gate_area_min
 
             if area_ratio > gate_area_max or area_ratio < gate_area_min:
-                # Big area jump detected. Before freezing, check whether we have
-                # evidence this is a real scale change rather than noise:
-                #   - size_is_trending: size has been consistently moving this direction
-                #   - TTA agrees: all 3 scale passes decoded similar sizes (size_confidence > 0.75)
-                # If neither, treat as noise and freeze.
+                # Big area jump detected. Accept only if TTA passes agree on size.
                 tta_agrees = (size_confidence is not None and size_confidence > 0.75)
-                if size_is_trending or tta_agrees:
-                    freeze_memory = False   # genuine scale change — accept it
+                if tta_agrees:
+                    freeze_memory = False   # TTA confirms size — accept it
                 else:
-                    freeze_memory = True    # no supporting evidence — noise, freeze
+                    freeze_memory = True    # no TTA agreement — freeze
 
         if freeze_memory:
             return self.temporal_state['w_ema'], self.temporal_state['h_ema']
