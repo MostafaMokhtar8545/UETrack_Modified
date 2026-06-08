@@ -86,7 +86,6 @@ class uetrack_opt(UETrack):
             'lost_count': 0,
             'dynamic_expansion': self.params.init_dynamic_expansion,
             'currently_lost': False,
-            'size_history': [],    # rolling buffer of (obs_w, obs_h) for trend detection
         }
 
     def _apply_opt_config(self):
@@ -477,50 +476,24 @@ class uetrack_opt(UETrack):
         hist_conf = self.temporal_state.get('hist_max_conf', 1.0)
         self.temporal_state['hist_max_conf'] = max(conf_score, hist_conf * self.params.hist_conf_decay)
 
-        # --- Always-on size trend detection ---
-        # 5-frame rolling buffer of raw (obs_w, obs_h) predictions.
-        # If size moves consistently in one direction for 3+ frames AND
-        # confidence is reasonable, treat as a genuine scale change.
-        size_history = self.temporal_state['size_history']
-        size_history.append((obs_w, obs_h))
-        if len(size_history) > 5:
-            size_history.pop(0)
-
-        size_is_trending = False
-        if len(size_history) >= 3 and conf_score > 0.4:
-            ws = [s[0] for s in size_history]
-            hs = [s[1] for s in size_history]
-            w_diffs = [ws[i + 1] - ws[i] for i in range(len(ws) - 1)]
-            h_diffs = [hs[i + 1] - hs[i] for i in range(len(hs) - 1)]
-            w_trending = all(d > 0 for d in w_diffs) or all(d < 0 for d in w_diffs)
-            h_trending = all(d > 0 for d in h_diffs) or all(d < 0 for d in h_diffs)
-            size_is_trending = w_trending and h_trending
-
-        # --- Gate decision ---
         freeze_memory = False
 
         if self.temporal_state['currently_lost']:
             freeze_memory = True
-        else:
-            prev_w, prev_h = self.temporal_state['w_ema'], self.temporal_state['h_ema']
-            prev_area = prev_w * prev_h
-            obs_area  = obs_w * obs_h
-            area_ratio = obs_area / (prev_area + self.params.sr_eps)
 
-            gate_area_max = self.params.ema_gate_area_max
-            gate_area_min = self.params.ema_gate_area_min
+        prev_w, prev_h = self.temporal_state['w_ema'], self.temporal_state['h_ema']
+        prev_area = prev_w * prev_h
+        obs_area = obs_w * obs_h
 
-            if area_ratio > gate_area_max or area_ratio < gate_area_min:
-                # Big area jump — accept only if size has been trending consistently.
-                if size_is_trending:
-                    freeze_memory = False   # genuine scale change — accept it
-                else:
-                    freeze_memory = True    # no trend evidence — freeze
+        area_ratio = obs_area / (prev_area + self.params.sr_eps)
+        gate_area_max = self.params.ema_gate_area_max
+        gate_area_min = self.params.ema_gate_area_min
+        if area_ratio > gate_area_max or area_ratio < gate_area_min:
+            freeze_memory = True
 
         if freeze_memory:
-            return self.temporal_state['w_ema'], self.temporal_state['h_ema']
+            return prev_w, prev_h
 
-        # --- Confidence-adaptive alpha (original behaviour) ---
         alpha = self.params.ema_alpha_base + (1.0 - conf_score) * self.params.ema_conf_alpha_gain
         alpha = max(0.0, min(alpha, self.params.ema_alpha_max))
 
