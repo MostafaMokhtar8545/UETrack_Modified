@@ -314,6 +314,11 @@ def build_uetrack(cfg):
     #load teacher model
     teacher_checkpoints = torch.load(cfg.TRAIN.TEACHER_PATH,map_location="cpu", weights_only=False)
     state_dict = teacher_checkpoints['net']
+    # Remove positional embedding if it exists — its shape depends on the
+    # checkpoint's training resolution which may differ from the current
+    # config (e.g. l384 checkpoint with 224 config). The teacher model
+    # initializes its own from scratch.
+    state_dict.pop('encoder.body.pos_embed', None)
     teacher_model.load_state_dict(state_dict,strict=False)
     for p in teacher_model.parameters():
         p.requires_grad = False
