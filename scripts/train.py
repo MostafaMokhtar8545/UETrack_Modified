@@ -45,6 +45,8 @@ Optional overrides (all modes):
 """
 
 import os
+os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'   # suppress TF/XLA/cuFFT/cuDNN verbosity
+os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 import sys
 import shutil
 import argparse
