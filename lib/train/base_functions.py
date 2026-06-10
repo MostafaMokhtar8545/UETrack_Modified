@@ -346,10 +346,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                     ):
                         p.requires_grad = False
                 if is_main_process():
-                    print("Learnable parameters are shown below.")
-                    for n, p in net.named_parameters():
-                        if p.requires_grad:
-                            print(n)
             else:
                 param_dicts = [
                     {"params": [p for n, p in net.named_parameters() if
@@ -370,10 +366,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                     ):
                         p.requires_grad = False
                 if is_main_process():
-                    print("Learnable parameters are shown below.")
-                    for n, p in net.named_parameters():
-                        if p.requires_grad:
-                            print(n)
 
         else:
             if cfg.MODEL.ENCODER.MOE_TYPE == "cross":
@@ -418,10 +410,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                     if (("interface" not in n) and ("task_decoder" not in n) and ("router" not in n)):
                         p.requires_grad = False
             if is_main_process():
-                print("Learnable parameters are shown below.")
-                for n, p in net.named_parameters():
-                    if p.requires_grad:
-                        print(n)
     else:
         if train_type == "peft":
             param_dicts = [
@@ -432,10 +420,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                     p.requires_grad = False
 
             if is_main_process():
-                print("Learnable parameters are shown below.")
-                for n, p in net.named_parameters():
-                    if p.requires_grad:
-                        print(n)
         elif train_type == "fft":
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
@@ -446,10 +430,6 @@ def get_optimizer_scheduler(net, cfg,settings):
             ]
 
             if is_main_process():
-                print("Learnable parameters are shown below.")
-                for n, p in net.named_parameters():
-                    if p.requires_grad:
-                        print(n)
         elif train_type == "text_frozen":
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -462,10 +442,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                 if ("clip" in n) or ("bert" in n):
                     p.requires_grad = False
             if is_main_process():
-                print("Learnable parameters are shown below.")
-                for n, p in net.named_parameters():
-                    if p.requires_grad:
-                        print(n)
         else:
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -475,10 +451,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                 },
             ]
             if is_main_process():
-                print("Learnable parameters are shown below.")
-                for n, p in net.named_parameters():
-                    if p.requires_grad:
-                        print(n)
 
     if cfg.TRAIN.OPTIMIZER == "ADAMW":
         optimizer = torch.optim.AdamW(param_dicts, lr=cfg.TRAIN.LR,
@@ -506,10 +478,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
                 p.requires_grad = False
 
         if is_main_process():
-            print("Learnable parameters are shown below.")
-            for n, p in net.named_parameters():
-                if p.requires_grad:
-                    print(n)
     elif train_type == "fft":
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
@@ -520,10 +488,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
         ]
 
         if is_main_process():
-            print("Learnable parameters are shown below.")
-            for n, p in net.named_parameters():
-                if p.requires_grad:
-                    print(n)
     elif train_type == "text_frozen":
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -536,10 +500,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
             if ("clip" in n) or ("bert" in n):
                 p.requires_grad = False
         if is_main_process():
-            print("Learnable parameters are shown below.")
-            for n, p in net.named_parameters():
-                if p.requires_grad:
-                    print(n)
     else:
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -549,10 +509,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
             },
         ]
         if is_main_process():
-            print("Learnable parameters are shown below.")
-            for n, p in net.named_parameters():
-                if p.requires_grad:
-                    print(n)
 
     #adaptive_net
     param_dicts_adapt = [
