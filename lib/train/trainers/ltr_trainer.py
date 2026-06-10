@@ -305,12 +305,11 @@ class LTRTrainer_adapt(BaseTrainer):
                             print(f'[Epoch {epoch}] Validation — Loss: {val_loss:.4f}, IoU: {val_iou:.4f}')
                             print(f'[Epoch {epoch}] Gap — Loss: {self.last_train_loss - val_loss:+.4f}, IoU: {self.last_train_iou - val_iou:+.4f}')
 
-                            # Window best by IoU
+                            # Track best within window (don't save yet)
                             if val_iou > self.best_val_iou:
                                 self.best_val_iou = val_iou
                                 self.best_val_iou_epoch = epoch
-                                self.save_checkpoint(is_window_best=True)
-                                print(f'[Epoch {epoch}] → Window best (IoU {val_iou:.4f})')
+                                print(f'[Epoch {epoch}] → Window best so far (IoU {val_iou:.4f})')
 
                             # Global best by IoU (never resets)
                             if val_iou > self.global_best_val_iou:
@@ -319,7 +318,10 @@ class LTRTrainer_adapt(BaseTrainer):
                                 self.save_checkpoint(is_global_best=True)
                                 print(f'[Epoch {epoch}] → Global best (IoU {val_iou:.4f})')
 
-                            if epoch % 10 == 0:
+                            # Save window best on close (every 10 epochs or at max_epochs)
+                            is_window_close = (epoch % 10 == 0) or (epoch == max_epochs)
+                            if is_window_close and self.best_val_iou_epoch > 0:
+                                self.save_checkpoint(is_window_best=True)
                                 print(f'[Epoch {epoch}] → Window closed (best IoU {self.best_val_iou:.4f} at epoch {self.best_val_iou_epoch})')
                                 self.best_val_iou = -float('inf')
                                 self.best_val_iou_epoch = -1
@@ -383,7 +385,7 @@ class LTRTrainer_adapt(BaseTrainer):
             os.makedirs(directory)
 
         if is_window_best:
-            file_path = '{}/ep{:04d}_{:.4f}.pth.tar'.format(directory, self.best_val_iou_epoch, self.last_val_iou)
+            file_path = '{}/ep{:04d}_{:.4f}.pth.tar'.format(directory, self.best_val_iou_epoch, self.best_val_iou)
             torch.save(state, file_path)
 
         if is_last:
@@ -395,7 +397,7 @@ class LTRTrainer_adapt(BaseTrainer):
             old_best = sorted(glob.glob(os.path.join(directory, 'best_ep*.pth.tar')))
             for f in old_best:
                 os.remove(f)
-            file_path = '{}/best_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.global_best_epoch, self.last_val_iou)
+            file_path = '{}/best_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.global_best_epoch, self.global_best_val_iou)
             torch.save(state, file_path)
 
     def load_checkpoint(self, checkpoint = None, fields = None, ignore_fields = None, load_constructor = False):

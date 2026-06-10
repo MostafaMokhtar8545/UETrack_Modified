@@ -15,3 +15,6 @@ kernel-metadata.json
 
 # Kaggle automation script (local tooling)
 scripts/kaggle_run.py
+
+# Experiment logs
+.logs/
