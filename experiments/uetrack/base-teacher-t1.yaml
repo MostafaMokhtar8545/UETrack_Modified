@@ -1,0 +1,14 @@
+# Base teacher with Large's settings (T=1.0, FEAT_WEIGHT=0.0001, LR=1e-5)
+#
+# Isolates the teacher effect: everything matches the Large teacher run
+# except TEACHER_TYPE stays fastitpnb.
+#   - If this matches Large → teacher doesn't matter
+#   - If Large outperforms this → Large teacher is the real gain
+#
+# Usage:
+#   python scripts/train.py ... --experiment experiments/uetrack/base-teacher-t1.yaml
+#
+TRAIN:
+  TEMPERATURE: 1.0
+  FEAT_WEIGHT: 0.0001
+  LR: 0.00001
