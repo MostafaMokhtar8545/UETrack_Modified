@@ -314,11 +314,47 @@ def build_uetrack(cfg):
     #load teacher model
     teacher_checkpoints = torch.load(cfg.TRAIN.TEACHER_PATH,map_location="cpu", weights_only=False)
     state_dict = teacher_checkpoints['net']
-    # Remove positional embedding if it exists — its shape depends on the
-    # checkpoint's training resolution which may differ from the current
-    # config (e.g. l384 checkpoint with 224 config). The teacher model
-    # initializes its own from scratch.
-    state_dict.pop('encoder.body.pos_embed', None)
+
+    # Handle resolution mismatch in position embeddings (e.g. l384 checkpoint
+    # with 224 config). Interpolate search and template parts separately.
+    pos_key = 'encoder.body.pos_embed'
+    if pos_key in state_dict:
+        ckpt_pos = state_dict[pos_key]                     # [1, N_ckpt, C]
+        model_pos = teacher_encoder.body.pos_embed          # [1, N_model, C]
+        if ckpt_pos.shape != model_pos.shape:
+            C = ckpt_pos.shape[2]
+            model_search = teacher_encoder.body.num_patches_search
+            model_templ  = teacher_encoder.body.num_patches_template
+            total_ckpt   = ckpt_pos.shape[1]
+            # Infer checkpoint's search/template split: both must be perfect squares
+            ckpt_search: int = 0
+            ckpt_templ: int = 0
+            for s in range(1, total_ckpt):
+                t = total_ckpt - s
+                if int(math.isqrt(s))**2 == s and int(math.isqrt(t))**2 == t:
+                    ckpt_search, ckpt_templ = s, t
+                    break
+            if ckpt_search == 0:
+                # fallback: split by ratio
+                ratio = model_search / (model_search + model_templ)
+                ckpt_search = round(total_ckpt * ratio)
+                ckpt_templ  = total_ckpt - ckpt_search
+            # Interpolate search
+            s_side = int(math.isqrt(ckpt_search))
+            pe_s = ckpt_pos[:, :ckpt_search, :].reshape(1, s_side, s_side, C).permute(0, 3, 1, 2)
+            s_target = int(math.isqrt(model_search))
+            pe_s = F.interpolate(pe_s, (s_target, s_target), mode='bicubic', align_corners=True)
+            pe_s = pe_s.permute(0, 2, 3, 1).reshape(1, model_search, C)
+            # Interpolate template
+            t_side = int(math.isqrt(ckpt_templ))
+            pe_t = ckpt_pos[:, ckpt_search:, :].reshape(1, t_side, t_side, C).permute(0, 3, 1, 2)
+            t_target = int(math.isqrt(model_templ))
+            pe_t = F.interpolate(pe_t, (t_target, t_target), mode='bicubic', align_corners=True)
+            pe_t = pe_t.permute(0, 2, 3, 1).reshape(1, model_templ, C)
+            # Concatenate back
+            state_dict[pos_key] = torch.cat([pe_s, pe_t], dim=1)
+            print(f' Resized teacher pos_embed: {ckpt_pos.shape} → {state_dict[pos_key].shape}')
+
     teacher_model.load_state_dict(state_dict,strict=False)
     for p in teacher_model.parameters():
         p.requires_grad = False
