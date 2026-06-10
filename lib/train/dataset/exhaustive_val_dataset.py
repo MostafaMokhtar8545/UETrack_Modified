@@ -18,12 +18,17 @@ class ExhaustiveValDataset(torch.utils.data.Dataset):
     processing : callable
         A SeqTrackProcessing instance that crops, normalises, and tensorises
         the raw frames.  Should be configured with zero jitter for val.
+    multi_modal_language : bool, optional
+        If True, zero ``nlp_ids`` and ``nlp_masks`` tensors are added to
+        every sample (matching the tracking sampler behaviour when no NLP
+        annotation exists).  Default is False.
     """
 
-    def __init__(self, datasets, processing):
+    def __init__(self, datasets, processing, multi_modal_language=False):
         super().__init__()
         self.datasets = datasets
         self.processing = processing
+        self.multi_modal_language = multi_modal_language
 
         # Pre-build index: (ds_id, seq_id, template_id, search_id)
         self._samples = []
@@ -70,6 +75,11 @@ class ExhaustiveValDataset(torch.utils.data.Dataset):
             'dataset':         dataset.get_name(),
             'test_class':      meta_obj.get('object_class_name'),
         })
+
+        # Add zero NLP tensors when multi-modal mode is active (AerialSOT has no NLP)
+        if self.multi_modal_language:
+            data['nlp_ids']   = torch.zeros(77, dtype=torch.long)
+            data['nlp_masks'] = torch.zeros(77, dtype=torch.long)
 
         # Crop / normalise / tensorise (deterministic — see build_val_loader for cfg)
         data = self.processing(data)

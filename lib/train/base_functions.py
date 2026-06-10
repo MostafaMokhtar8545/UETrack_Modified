@@ -305,6 +305,7 @@ def build_val_loader(cfg, settings):
     dataset_val = ExhaustiveValDataset(
         datasets=names2datasets(cfg.DATA.VAL.DATASETS_NAME, settings, opencv_loader),
         processing=data_processing_val,
+        multi_modal_language=settings.multi_modal_language,
     )
 
     # val is always single-GPU, no shuffle

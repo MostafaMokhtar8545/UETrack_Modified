@@ -383,15 +383,19 @@ class LTRTrainer_adapt(BaseTrainer):
             os.makedirs(directory)
 
         if is_window_best:
-            file_path = '{}/ep{:04d}_{:.4f}.pth.tar'.format(directory, self.best_val_iou_epoch, self.last_val_loss)
+            file_path = '{}/ep{:04d}_{:.4f}.pth.tar'.format(directory, self.best_val_iou_epoch, self.last_val_iou)
             torch.save(state, file_path)
 
         if is_last:
-            file_path = '{}/last_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.epoch, self.last_val_loss)
+            file_path = '{}/last_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.epoch, self.last_val_iou)
             torch.save(state, file_path)
 
         if is_global_best:
-            file_path = '{}/best_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.global_best_epoch, self.last_val_loss)
+            # Remove previous global best so only one exists
+            old_best = sorted(glob.glob(os.path.join(directory, 'best_ep*.pth.tar')))
+            for f in old_best:
+                os.remove(f)
+            file_path = '{}/best_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.global_best_epoch, self.last_val_iou)
             torch.save(state, file_path)
 
     def load_checkpoint(self, checkpoint = None, fields = None, ignore_fields = None, load_constructor = False):
@@ -736,7 +740,7 @@ class LTRTrainer_adapt(BaseTrainer):
                 except:
                     lr_list = self.lr_scheduler._get_lr(self.epoch)
                 try:
-                    lr_list_adapt = self.lr_scheduler_adapt.get_lr()
+                    lr_list_adapt = self.lr_scheduler_adapt.get_last_lr()
                 except:
                     lr_list_adapt = self.lr_scheduler_adapt._get_lr(self.epoch)
                 for i, lr in enumerate(lr_list):
