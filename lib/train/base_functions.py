@@ -300,18 +300,11 @@ def build_val_loader(cfg, settings):
         settings=settings
     )
 
-    sampler_mode = getattr(cfg.DATA, "SAMPLER_MODE", "causal")
+    from lib.train.dataset.exhaustive_val_dataset import ExhaustiveValDataset
 
-    dataset_val = sampler.TrackingSampler(
+    dataset_val = ExhaustiveValDataset(
         datasets=names2datasets(cfg.DATA.VAL.DATASETS_NAME, settings, opencv_loader),
-        p_datasets=cfg.DATA.VAL.DATASETS_RATIO,
-        samples_per_epoch=cfg.DATA.VAL.SAMPLE_PER_EPOCH,
-        max_gap=cfg.DATA.MAX_SAMPLE_INTERVAL,
-        num_search_frames=settings.num_search,
-        num_template_frames=settings.num_template,
         processing=data_processing_val,
-        frame_sample_mode=sampler_mode,
-        multi_modal_language=settings.multi_modal_language
     )
 
     # val is always single-GPU, no shuffle
