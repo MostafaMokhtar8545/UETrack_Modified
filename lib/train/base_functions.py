@@ -345,7 +345,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                             and ("norm2_t" not in n) and ("norm2_e" not in n) and (".blocks.9." not in n)
                     ):
                         p.requires_grad = False
-                if is_main_process():
             else:
                 param_dicts = [
                     {"params": [p for n, p in net.named_parameters() if
@@ -365,7 +364,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                             and ("norm2_t" not in n) and ("norm2_e" not in n) and ("experts" not in n)
                     ):
                         p.requires_grad = False
-                if is_main_process():
 
         else:
             if cfg.MODEL.ENCODER.MOE_TYPE == "cross":
@@ -409,7 +407,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                 for n, p in net.named_parameters():
                     if (("interface" not in n) and ("task_decoder" not in n) and ("router" not in n)):
                         p.requires_grad = False
-            if is_main_process():
     else:
         if train_type == "peft":
             param_dicts = [
@@ -419,7 +416,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                 if "prompt" not in n:
                     p.requires_grad = False
 
-            if is_main_process():
         elif train_type == "fft":
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
@@ -429,7 +425,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                 },
             ]
 
-            if is_main_process():
         elif train_type == "text_frozen":
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -441,7 +436,6 @@ def get_optimizer_scheduler(net, cfg,settings):
             for n, p in net.named_parameters():
                 if ("clip" in n) or ("bert" in n):
                     p.requires_grad = False
-            if is_main_process():
         else:
             param_dicts = [
                 {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -450,7 +444,6 @@ def get_optimizer_scheduler(net, cfg,settings):
                     "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                 },
             ]
-            if is_main_process():
 
     if cfg.TRAIN.OPTIMIZER == "ADAMW":
         optimizer = torch.optim.AdamW(param_dicts, lr=cfg.TRAIN.LR,
@@ -477,7 +470,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
             if "prompt" not in n:
                 p.requires_grad = False
 
-        if is_main_process():
     elif train_type == "fft":
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
@@ -487,7 +479,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
             },
         ]
 
-        if is_main_process():
     elif train_type == "text_frozen":
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -499,7 +490,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
         for n, p in net.named_parameters():
             if ("clip" in n) or ("bert" in n):
                 p.requires_grad = False
-        if is_main_process():
     else:
         param_dicts = [
             {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
@@ -508,7 +498,6 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
                 "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
             },
         ]
-        if is_main_process():
 
     #adaptive_net
     param_dicts_adapt = [
