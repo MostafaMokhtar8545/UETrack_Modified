@@ -547,6 +547,10 @@ class LTRTrainer_adapt(BaseTrainer):
         with torch.no_grad():
             for data in self.loader_val:
                 try:
+                    # Skip batch if any sample was marked invalid by processing
+                    if 'valid' in data and isinstance(data['valid'], torch.Tensor):
+                        if not data['valid'].all():
+                            continue
                     if self.move_data_to_gpu:
                         data = data.to(self.device)
                     data['epoch'] = self.epoch
