@@ -99,7 +99,7 @@ TRAIN:
   GIOU_WEIGHT: 2.0
   L1_WEIGHT: 5.0
   CE_WEIGHT: 1.0
-  TASK_CE_WEIGHT: 1.0
+  TASK_CE_WEIGHT: 0.0
   AMP: True                     # Mixed precision — speeds up T4 training significantly
 
 TEST:

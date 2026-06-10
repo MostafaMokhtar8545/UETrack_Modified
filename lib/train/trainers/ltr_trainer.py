@@ -214,17 +214,36 @@ class LTRTrainer_adapt(BaseTrainer):
         self.lr_scheduler_adapt = lr_scheduler_adapt
         self.best_val_loss = float('inf')
         self.loader_val = loader_val
-        self.window_best_path = None 
-        self.best_epoch_in_window = -1   
+        self.best_epoch_in_window = -1
+        # IoU-based selection
+        self.best_val_iou = -float('inf')
+        self.best_val_iou_epoch = -1
+        self.global_best_val_iou = -float('inf')
+        self.global_best_epoch = -1
+        # Last epoch stats for CSV / gap
+        self.last_train_loss = 0.0
+        self.last_train_iou = 0.0
+        self.last_val_loss = 0.0
+        self.last_val_iou = 0.0
 
-    def _log_val_loss(self, epoch, val_loss):
+    def _log_val_loss(self, epoch, val_loss, val_iou):
         import csv
         path = os.path.join(self._checkpoint_dir, self.settings.project_path, 'val_log.csv')
         if epoch == 1:
             with open(path, 'w') as f:
-                csv.writer(f).writerow(['epoch', 'val_loss'])
+                csv.writer(f).writerow(['epoch', 'train_loss', 'train_iou', 'val_loss', 'val_iou', 'gap_loss', 'gap_iou'])
         with open(path, 'a') as f:
-            csv.writer(f).writerow([epoch, f'{val_loss:.4f}'])
+            gap_loss = self.last_train_loss - val_loss
+            gap_iou = self.last_train_iou - val_iou
+            csv.writer(f).writerow([
+                epoch,
+                f'{self.last_train_loss:.4f}',
+                f'{self.last_train_iou:.4f}',
+                f'{val_loss:.4f}',
+                f'{val_iou:.4f}',
+                f'{gap_loss:+.4f}',
+                f'{gap_iou:+.4f}',
+            ])
 
     def _set_default_settings(self):
         # Dict of all default values
@@ -278,24 +297,33 @@ class LTRTrainer_adapt(BaseTrainer):
                     if self.settings.local_rank in [-1, 0]:
                         if self._checkpoint_dir:
                             # --- run validation ---
-                            val_loss = self.val_epoch()
-                            self._log_val_loss(epoch, val_loss)
-                            print(f'[Epoch {epoch}] Val Loss: {val_loss:.4f} | Best so far: {self.best_val_loss:.4f} (epoch {self.best_epoch_in_window})')
+                            val_loss, val_iou = self.val_epoch()
+                            self.last_val_loss = val_loss
+                            self.last_val_iou = val_iou
+                            self._log_val_loss(epoch, val_loss, val_iou)
 
-                            if val_loss < self.best_val_loss:
-                                self.best_val_loss = val_loss
-                                self.best_epoch_in_window = epoch
+                            print(f'[Epoch {epoch}] Validation — Loss: {val_loss:.4f}, IoU: {val_iou:.4f}')
+                            print(f'[Epoch {epoch}] Gap — Loss: {self.last_train_loss - val_loss:+.4f}, IoU: {self.last_train_iou - val_iou:+.4f}')
+
+                            # Window best by IoU
+                            if val_iou > self.best_val_iou:
+                                self.best_val_iou = val_iou
+                                self.best_val_iou_epoch = epoch
                                 self.save_checkpoint(is_window_best=True)
-                                print(f'[Epoch {epoch}] → New best val loss, checkpoint saved')
-                            else:
-                                print(f'[Epoch {epoch}] → No improvement')
+                                print(f'[Epoch {epoch}] → Window best (IoU {val_iou:.4f})')
+
+                            # Global best by IoU (never resets)
+                            if val_iou > self.global_best_val_iou:
+                                self.global_best_val_iou = val_iou
+                                self.global_best_epoch = epoch
+                                self.save_checkpoint(is_global_best=True)
+                                print(f'[Epoch {epoch}] → Global best (IoU {val_iou:.4f})')
 
                             if epoch % 10 == 0:
-                                self.save_checkpoint(is_snapshot=True)
-                                print(f'[Epoch {epoch}] → Snapshot saved (best epoch {self.best_epoch_in_window}, val loss {self.best_val_loss:.4f})')
-                                self.best_val_loss = float('inf')
-                                self.best_epoch_in_window = -1
-                            
+                                print(f'[Epoch {epoch}] → Window closed (best IoU {self.best_val_iou:.4f} at epoch {self.best_val_iou_epoch})')
+                                self.best_val_iou = -float('inf')
+                                self.best_val_iou_epoch = -1
+
                             if epoch == max_epochs:
                                 self.save_checkpoint(is_last=True)
                                 print(f'[Epoch {epoch}] → Last epoch checkpoint saved')
@@ -313,7 +341,7 @@ class LTRTrainer_adapt(BaseTrainer):
 
         print('Finished training!')
 
-    def save_checkpoint(self, is_window_best=False, is_snapshot=False, is_last=False):
+    def save_checkpoint(self, is_window_best=False, is_last=False, is_global_best=False):
         """Saves a checkpoint of the network and other variables."""
         net = self.actor.net.module if multigpu.is_multi_gpu(self.actor.net) else self.actor.net
         adaptive_net = self.actor.adaptive_net.module if multigpu.is_multi_gpu(self.actor.adaptive_net) else self.actor.adaptive_net
@@ -337,8 +365,10 @@ class LTRTrainer_adapt(BaseTrainer):
             'stats': self.stats,
             'seed': 42,
             'settings': self.settings,
-            'best_val_loss': self.best_val_loss,
-            'best_epoch_in_window': self.best_epoch_in_window,
+            'best_val_iou': self.best_val_iou,
+            'best_val_iou_epoch': self.best_val_iou_epoch,
+            'global_best_val_iou': self.global_best_val_iou,
+            'global_best_epoch': self.global_best_epoch,
             'rng_state': {
                 'python': random.getstate(),
                 'numpy': np.random.get_state(),
@@ -353,21 +383,16 @@ class LTRTrainer_adapt(BaseTrainer):
             os.makedirs(directory)
 
         if is_window_best:
-            file_path = '{}/{}_window_best.pth.tar'.format(directory, net_type)
+            file_path = '{}/ep{:04d}_{:.4f}.pth.tar'.format(directory, self.best_val_iou_epoch, self.last_val_loss)
             torch.save(state, file_path)
-            self.window_best_path = file_path
 
-        if is_snapshot:
-            snapshot_path = '{}/{}_ep{:04d}.pth.tar'.format(directory, net_type, self.best_epoch_in_window)
-            if self.window_best_path and os.path.exists(self.window_best_path):
-                os.rename(self.window_best_path, snapshot_path)
-                self.window_best_path = None
-            else:
-                # fallback: no window best exists, save current state directly
-                torch.save(state, snapshot_path)
         if is_last:
-            last_path = '{}/{}_ep{:04d}_last.pth.tar'.format(directory, net_type, self.epoch)
-            torch.save(state, last_path)
+            file_path = '{}/last_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.epoch, self.last_val_loss)
+            torch.save(state, file_path)
+
+        if is_global_best:
+            file_path = '{}/best_ep{:04d}_{:.4f}.pth.tar'.format(directory, self.global_best_epoch, self.last_val_loss)
+            torch.save(state, file_path)
 
     def load_checkpoint(self, checkpoint = None, fields = None, ignore_fields = None, load_constructor = False):
         """Loads a network checkpoint file.
@@ -389,19 +414,24 @@ class LTRTrainer_adapt(BaseTrainer):
         adaptive_net_type = type(adaptive_net).__name__
 
         if checkpoint is None:
-            checkpoint_list = sorted(glob.glob('{}/{}/{}_ep*.pth.tar'.format(self._checkpoint_dir,
-                                                                             self.settings.project_path, net_type)))
+            checkpoint_list = sorted(glob.glob(os.path.join(
+                self._checkpoint_dir, self.settings.project_path, '*ep*.pth.tar')))
             if checkpoint_list:
                 checkpoint_path = checkpoint_list[-1]
             else:
                 print('No matching checkpoint file found')
                 return
         elif isinstance(checkpoint, int):
-            checkpoint_path = '{}/{}/{}_ep{:04d}.pth.tar'.format(self._checkpoint_dir, self.settings.project_path,
-                                                                 net_type, checkpoint)
+            matches = sorted(glob.glob(os.path.join(
+                self._checkpoint_dir, self.settings.project_path, f'*ep{checkpoint:04d}_*.pth.tar')))
+            if matches:
+                checkpoint_path = matches[0]
+            else:
+                print(f'No checkpoint found for epoch {checkpoint}')
+                return
         elif isinstance(checkpoint, str):
             if os.path.isdir(checkpoint):
-                checkpoint_list = sorted(glob.glob('{}/*_ep*.pth.tar'.format(checkpoint)))
+                checkpoint_list = sorted(glob.glob(os.path.join(checkpoint, '*ep*.pth.tar')))
                 if checkpoint_list:
                     checkpoint_path = checkpoint_list[-1]
                 else:
@@ -458,6 +488,10 @@ class LTRTrainer_adapt(BaseTrainer):
 
         self.best_val_loss = checkpoint_dict.get('best_val_loss', float('inf'))
         self.best_epoch_in_window = checkpoint_dict.get('best_epoch_in_window', -1)
+        self.best_val_iou = checkpoint_dict.get('best_val_iou', -float('inf'))
+        self.best_val_iou_epoch = checkpoint_dict.get('best_val_iou_epoch', -1)
+        self.global_best_val_iou = checkpoint_dict.get('global_best_val_iou', -float('inf'))
+        self.global_best_epoch = checkpoint_dict.get('global_best_epoch', -1)
 
         if 'epoch' in fields:
             if 'optimizer' in checkpoint_dict:
@@ -501,11 +535,11 @@ class LTRTrainer_adapt(BaseTrainer):
         return True
     
     def val_epoch(self):
-        """Run one pass over the val loader and return avg supervised loss."""
+        """Run one pass over the val loader and return (avg_loss, avg_iou)."""
         self.actor.net.eval()
         self.actor.adaptive_net.eval()
-        total_loss = 0.0
-        num_batches = 0
+        loss_meter = AverageMeter()
+        iou_meter = AverageMeter()
         with torch.no_grad():
             for data in self.loader_val:
                 try:
@@ -514,15 +548,15 @@ class LTRTrainer_adapt(BaseTrainer):
                     data['epoch'] = self.epoch
                     data['settings'] = self.settings
                     loss, loss_adapt, stats = self.actor(data)
-                    total_loss += stats['Loss/supervised']
-                    num_batches += 1
+                    batch_size = data['template_images'].shape[self.loader_val.stack_dim]
+                    loss_meter.update(stats['Loss/supervised'], batch_size)
+                    iou_meter.update(stats['IoU_student'], batch_size)
                 except Exception as e:
                     print(f'[val_epoch] Skipping batch due to error: {e}')
                     continue
         self.actor.net.train()
         self.actor.adaptive_net.train()
-        avg_loss = total_loss / num_batches if num_batches > 0 else float('inf')
-        return avg_loss
+        return loss_meter.avg, iou_meter.avg
 
     def load_state_dict(self, checkpoint=None, distill=False):
         """Loads a network checkpoint file.
@@ -638,10 +672,19 @@ class LTRTrainer_adapt(BaseTrainer):
         """Do one epoch for each loader."""
         for loader in self.loaders:
             if self.epoch % loader.epoch_interval == 0:
-                # 2021.1.10 Set epoch
                 if isinstance(loader.sampler, DistributedSampler):
                     loader.sampler.set_epoch(self.epoch)
                 self.cycle_dataset(loader)
+
+        if self.settings.local_rank in [-1, 0]:
+            for loader in self.loaders:
+                if loader.training and loader.name in self.stats and self.stats[loader.name] is not None:
+                    s = self.stats[loader.name]
+                    if 'Loss/supervised' in s:
+                        self.last_train_loss = s['Loss/supervised'].avg
+                    if 'IoU_student' in s:
+                        self.last_train_iou = s['IoU_student'].avg
+                    print(f'[Epoch {self.epoch}] Training - Loss: {self.last_train_loss:.4f}, IoU: {self.last_train_iou:.4f}')
 
         self._stats_new_epoch()
         if self.settings.local_rank in [-1, 0]:

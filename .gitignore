@@ -8,3 +8,10 @@ __pycache__/
 # Auto-generated dataset path stubs
 lib/train/admin/local.py
 lib/test/evaluation/local.py
+
+# Kaggle notebook artifacts (pulled/pushed via kaggle CLI)
+ue-small-finetune.ipynb
+kernel-metadata.json
+
+# Kaggle automation script (local tooling)
+scripts/kaggle_run.py
