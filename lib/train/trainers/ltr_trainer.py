@@ -466,7 +466,18 @@ class LTRTrainer_adapt(BaseTrainer):
             if key in ignore_fields:
                 continue
             if key == 'net':
-                net.load_state_dict(checkpoint_dict[key], strict=False)
+                # Filter out keys with shape mismatches (e.g. adjust_layers
+                # from a different teacher architecture). strict=False does
+                # NOT handle size mismatches, so we handle them here.
+                model_state = net.state_dict()
+                ckpt_state  = checkpoint_dict[key]
+                filtered = {}
+                for k, v in ckpt_state.items():
+                    if k in model_state and v.shape != model_state[k].shape:
+                        print(f'  Skipping net.{k}: checkpoint {v.shape} != model {model_state[k].shape}')
+                    else:
+                        filtered[k] = v
+                net.load_state_dict(filtered, strict=False)
             elif key == 'adaptive_net':
                 adaptive_net.load_state_dict(checkpoint_dict[key], strict=False)
             elif key == 'optimizer':
