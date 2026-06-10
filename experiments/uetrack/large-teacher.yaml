@@ -1,12 +1,8 @@
 # Large teacher (SUTrack-L, 75.2 LaSOT AUC) with temperature=1.0
 #
-# Single change with highest leverage: TEMPERATURE=1.0 makes logit KD
-# meaningful (at T=3.0, kd_loss ≈ 0.0009 — near zero). Combined with a
-# stronger teacher whose score maps are more discriminative, this gives
-# the student access to genuinely better soft targets.
-#
-# LR dropped to 1e-5 because T=1.0 produces stronger KD gradients,
-# making 2e-5 risk overshooting.
+# FEAT_WEIGHT lowered because Large's 768-dim features produce ~58×
+# larger raw MSE than Base's 512-dim. At 0.002, weighted feat_loss
+# drowns the supervised gradient 17:1.
 #
 # Usage:
 #   python scripts/train.py ... --experiment experiments/uetrack/large-teacher.yaml
@@ -16,3 +12,4 @@ TRAIN:
   DISTILL_LAYER_T: [40]
   TEMPERATURE: 1.0
   LR: 0.00001
+  FEAT_WEIGHT: 0.0001
