@@ -1,0 +1,18 @@
+# Experiment v6 — Default uetrack_small.yaml with fixed (pre-sigmoid) KD loss
+#
+# Zero overrides except KD_WEIGHT=2.0 for balance with feat loss.
+# Runs the stock config at experiments/uetrack/uetrack_small.yaml.
+# The only change is the KD loss fix in code (pre-sigmoid logits, commit 7cb9e13).
+#
+# KD_WEIGHT=2.0 chosen based on oracle analysis:
+#   raw feat ≈ 105 (weighted 0.21 at FEAT_WEIGHT=0.002)
+#   raw KD   ≈ 0.18 (pre-sigmoid, T=3.0)
+#   KD_WEIGHT=2.0 → weighted KD ≈ 0.36 → KD slightly dominates feat (2:1)
+#   target distill_frac: 0.25–0.30
+#
+# Defaults (not overridden):
+#   T=3.0, FEAT_WEIGHT=0.002, LR=2e-5
+#   DISTILL_LAYER_T=[24], DISTILL_LAYER_S=[4]
+#   DISTILL_FEAT_NORM=False (raw feature MSE)
+TRAIN:
+  KD_WEIGHT: 2.0

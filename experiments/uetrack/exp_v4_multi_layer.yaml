@@ -1,0 +1,9 @@
+# Experiment v4 — Multi-layer distillation (L12+L24 → L2+L4)
+# The teacher has 24 layers; single-layer L24→L4 misses intermediate representations
+# Hypothesis: L12 (teacher) → L2 (student) + L24 (teacher) → L4 (student) provides richer structural signal
+# KD_WEIGHT kept at 1.5 (same as v3 — KL was healthy at this level)
+TRAIN:
+  DISTILL_LAYER_T: [12, 24]
+  DISTILL_LAYER_S: [2, 4]
+  KD_WEIGHT: 1.5
+  FEAT_WEIGHT: 0.0

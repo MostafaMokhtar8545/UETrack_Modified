@@ -1,0 +1,11 @@
+# Experiment v5 — base-teacher-t1 settings with fixed (pre-sigmoid) KD loss
+#
+# Exactly matches base-teacher-t1.yaml (T=1.0, feat_weight=0.0001, LR=1e-5)
+# but runs with the pre-sigmoid logit KD fix (commit 7cb9e13).
+# KD_WEIGHT=5.0, feat without norm — same as the old run.
+#
+# Purpose: isolate the effect of the KD fix alone vs the old (dead-KD) baseline.
+TRAIN:
+  TEMPERATURE: 1.0
+  FEAT_WEIGHT: 0.0001
+  LR: 0.00001
