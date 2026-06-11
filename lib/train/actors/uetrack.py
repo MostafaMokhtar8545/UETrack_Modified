@@ -211,15 +211,15 @@ class UETrack_Actor(BaseActor):
             return loss, loss_adapt
 
     def compute_losses_distill(self, pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer):
-        kd_loss = torch.tensor(0.0, device=pred_dict_teacher['score_map'].device)
-        feat_loss = torch.tensor(0.0, device=pred_dict_teacher['score_map'].device)
+        kd_loss = torch.tensor(0.0, device=pred_dict_teacher['score_map_raw'].device)
+        feat_loss = torch.tensor(0.0, device=pred_dict_teacher['score_map_raw'].device)
 
         ac_middle = [active_layer[:, i, 0].contiguous().float().view(-1) for i in range(active_layer.shape[1])]
 
-        # distill logit loss
+        # distill logit loss — uses raw pre-sigmoid logits so temperature has actual leverage
         T = self.dist_dict['TEMPERATURE']
-        teacher_logits = pred_dict_teacher['score_map'].flatten(start_dim=1)
-        student_logits = pred_dict_student['score_map'].flatten(start_dim=1)
+        teacher_logits = pred_dict_teacher['score_map_raw'].flatten(start_dim=1)
+        student_logits = pred_dict_student['score_map_raw'].flatten(start_dim=1)
         teacher_probs = F.softmax(teacher_logits / T, dim=1)
         student_probs = F.log_softmax(student_logits / T, dim=1)
         last_choose = ac_middle[-1].detach()

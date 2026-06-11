@@ -86,13 +86,14 @@ class SUTRACK(nn.Module):
 
         elif self.decoder_type == "CENTER":
             # run the center head
-            score_map_ctr, bbox, size_map, offset_map = self.decoder(feature, gt_score_map)
+            score_map_ctr, bbox, size_map, offset_map, score_map_ctr_raw = self.decoder(feature, gt_score_map)
             outputs_coord = bbox
             outputs_coord_new = outputs_coord.view(bs, 1, 4)
             out = {'pred_boxes': outputs_coord_new,
                    'score_map': score_map_ctr,
                    'size_map': size_map,
-                   'offset_map': offset_map}
+                   'offset_map': offset_map,
+                   'score_map_raw': score_map_ctr_raw}
             return out
         elif self.decoder_type == "MLP":
             # run the mlp head
@@ -219,13 +220,14 @@ class UETrack(nn.Module):
 
         elif self.decoder_type == "CENTER":
             # run the center head
-            score_map_ctr, bbox, size_map, offset_map = self.decoder(feature, gt_score_map)
+            score_map_ctr, bbox, size_map, offset_map, score_map_ctr_raw = self.decoder(feature, gt_score_map)
             outputs_coord = bbox
             outputs_coord_new = outputs_coord.view(bs, 1, 4)
             out = {'pred_boxes': outputs_coord_new,
                    'score_map': score_map_ctr,
                    'size_map': size_map,
-                   'offset_map': offset_map}
+                   'offset_map': offset_map,
+                   'score_map_raw': score_map_ctr_raw}
             return out
         elif self.decoder_type == "MLP":
             # run the mlp head
@@ -282,7 +284,7 @@ class ADAPTIVE_NET(nn.Module):
             feat_cat = torch.cat([ft, fs], dim=1)
             logits = self.mlps[i](feat_cat)
             logits_list.append(logits)
-            return logits_list
+        return logits_list
 
 
 def build_uetrack(cfg):

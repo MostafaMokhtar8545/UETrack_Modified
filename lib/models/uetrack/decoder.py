@@ -174,14 +174,14 @@ class CenterPredictor(nn.Module, ):
 
     def forward(self, x, gt_score_map=None):
         """ Forward pass with input x. """
-        score_map_ctr, size_map, offset_map = self.get_score_map(x) # x: torch.Size([b, c, h, w])
+        score_map_ctr, size_map, offset_map, score_map_ctr_raw, size_map_raw = self.get_score_map(x) # x: torch.Size([b, c, h, w])
 
         if gt_score_map is None:
             bbox = self.cal_bbox(score_map_ctr, size_map, offset_map)
         else:
             bbox = self.cal_bbox(gt_score_map.unsqueeze(1), size_map, offset_map)
 
-        return score_map_ctr, bbox, size_map, offset_map
+        return score_map_ctr, bbox, size_map, offset_map, score_map_ctr_raw
 
     def cal_bbox(self, score_map_ctr, size_map, offset_map, return_score=False):
         max_score, idx = torch.max(score_map_ctr.flatten(1), dim=1, keepdim=True) # score_map_ctr.flatten(1): torch.Size([32, 256]) idx: torch.Size([32, 1]) max_score: torch.Size([32, 1])
@@ -237,7 +237,8 @@ class CenterPredictor(nn.Module, ):
         x_size3 = self.conv3_size(x_size2)
         x_size4 = self.conv4_size(x_size3)
         score_map_size = self.conv5_size(x_size4)
-        return _sigmoid(score_map_ctr), _sigmoid(score_map_size), score_map_offset
+        return (_sigmoid(score_map_ctr), _sigmoid(score_map_size), score_map_offset,
+                score_map_ctr, score_map_size)  # raw pre-sigmoid logits for distillation KL
 
 class MLPPredictor(nn.Module):
     def __init__(self, inplanes=64, channel=256, feat_sz=20, stride=16):
