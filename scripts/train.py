@@ -106,6 +106,10 @@ def parse_args():
     parser.add_argument('--lr_drop_epoch', type=int,   default=None)
     parser.add_argument('--kd_weight',     type=float, default=None,
                         help='Override KD_WEIGHT in config')
+    parser.add_argument('--feat_weight',   type=float, default=None,
+                        help='Override FEAT_WEIGHT in config')
+    parser.add_argument('--feat_norm',     action='store_true',
+                        help='Enable DISTILL_FEAT_NORM (L2 normalize features before MSE)')
 
     # Experiment override YAML
     parser.add_argument('--experiment', type=str, default=None,
@@ -363,6 +367,10 @@ def build_config_overrides(args, staged_teacher):
         values['TRAIN']['LR_DROP_EPOCH'] = args.lr_drop_epoch
     if args.kd_weight is not None:
         values['TRAIN']['KD_WEIGHT'] = args.kd_weight
+    if args.feat_weight is not None:
+        values['TRAIN']['FEAT_WEIGHT'] = args.feat_weight
+    if args.feat_norm:
+        values['TRAIN']['DISTILL_FEAT_NORM'] = True
 
     overrides['values'] = values
 
@@ -376,6 +384,8 @@ def build_config_overrides(args, staged_teacher):
     if args.batch_size:    print(f'   BATCH_SIZE     → {args.batch_size}')
     if args.lr_drop_epoch: print(f'   LR_DROP_EPOCH  → {args.lr_drop_epoch}')
     if args.kd_weight:     print(f'   KD_WEIGHT      → {args.kd_weight}')
+    if args.feat_weight:   print(f'   FEAT_WEIGHT    → {args.feat_weight}')
+    if args.feat_norm:     print(f'   FEAT_NORM      → True')
     if args.experiment:    print(f'   EXPERIMENT     → {args.experiment}')
     print()
 
