@@ -252,9 +252,7 @@ class Preprocessor:
         img = torch.tensor(img_arr, dtype=torch.float32, device='cuda') \
                    .permute(2, 0, 1).unsqueeze(0)
         img = ((img / 255.0) - self.mean) / self.std
-        # Duplicate channels for 6-channel models
-        if img.size(1) == 3:
-            img = torch.cat([img, img], dim=1)
+        # NOTE: no channel duplication here — both models handle 3→6 internally
         return img
 
 
