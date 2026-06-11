@@ -214,7 +214,7 @@ class CenterPredictor(nn.Module, ):
     def get_score_map(self, x):
 
         def _sigmoid(x):
-            y = torch.clamp(x.sigmoid_(), min=1e-4, max=1 - 1e-4)
+            y = torch.clamp(x.sigmoid(), min=1e-4, max=1 - 1e-4)
             return y
 
         # ctr branch
@@ -290,7 +290,7 @@ class MLPPredictor(nn.Module):
     def get_score_map(self, x):
 
         def _sigmoid(x):
-            y = torch.clamp(x.sigmoid_(), min=1e-4, max=1 - 1e-4)
+            y = torch.clamp(x.sigmoid(), min=1e-4, max=1 - 1e-4)
             return y
 
         x_cls = x
