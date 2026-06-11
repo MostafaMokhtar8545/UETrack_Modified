@@ -49,6 +49,7 @@ os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'   # suppress TF/XLA/cuFFT/cuDNN verbosi
 os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
 import sys
 import shutil
+import glob
 import argparse
 import re
 import warnings
@@ -111,6 +112,10 @@ def parse_args():
     # Debug / dry-run
     parser.add_argument('--debug', action='store_true',
                         help='Dry-run: print what would be staged/patched without touching anything')
+
+    # Fresh start — nuke old epoch checkpoints before staging student ckpt
+    parser.add_argument('--fresh', action='store_true',
+                        help='Delete previous epoch checkpoints and start training from scratch')
 
     return parser.parse_args()
 
@@ -187,7 +192,17 @@ def _parse_epoch(path):
     return int(match.group(1)) if match else 0
 
 
-def stage_student_checkpoint(ckpt_path, dry_run=False):
+def stage_student_checkpoint(ckpt_path, dry_run=False, fresh=False):
+    if fresh:
+        existing = sorted(glob.glob(os.path.join(STUDENT_CKPT_DIR, 'UETrack_ep*.pth.tar')))
+        if existing:
+            if dry_run:
+                for p in existing:
+                    print(f'  [DRY-RUN] Would remove stale checkpoint: {p}')
+            else:
+                for p in existing:
+                    os.remove(p)
+                print(f' Removed {len(existing)} stale checkpoint(s) from previous run')
     epoch = _parse_epoch(ckpt_path)
     dest  = os.path.join(STUDENT_CKPT_DIR, f'UETrack_ep{epoch:04d}.pth.tar')
     if dry_run:
@@ -385,7 +400,7 @@ def main():
     print()
 
     setup_python_path()
-    stage_student_checkpoint(args.checkpoint, dry_run=debug)
+    stage_student_checkpoint(args.checkpoint, dry_run=debug, fresh=args.fresh)
     staged_teacher = stage_teacher_checkpoint(args.teacher_checkpoint, dry_run=debug)
     generate_local_file(dry_run=debug)
     patch_local_file(
