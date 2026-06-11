@@ -1,0 +1,5 @@
+# Experiment v3 — KD only, feat loss zeroed (near-zero signal with feat_norm)
+# KL is alive at KD_WEIGHT=1.5, distill_frac ~0.22 (healthy)
+TRAIN:
+  KD_WEIGHT: 1.5              # KL alive, don't overwhelm supervised
+  FEAT_WEIGHT: 0.0            # feat loss adds nothing — let KD lead

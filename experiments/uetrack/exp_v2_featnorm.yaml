@@ -1,6 +1,0 @@
-# Experiment v2 — recalibrated distillation after pre-sigmoid KL fix
-# KD_WEIGHT lowered (KL is alive now), feat loss normalized + reweighted
-TRAIN:
-  KD_WEIGHT: 1.5              # was 5.0 — KL no longer dead, don't overwhelm supervised
-  FEAT_WEIGHT: 0.1            # was 0.002 — feat_norm drops raw MSE ~200×, rebalance
-  DISTILL_FEAT_NORM: True     # was False — L2-norm features before MSE (directional, not magnitude)
