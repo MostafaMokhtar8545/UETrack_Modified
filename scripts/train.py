@@ -194,7 +194,7 @@ def _parse_epoch(path):
 
 def stage_student_checkpoint(ckpt_path, dry_run=False, fresh=False):
     if fresh:
-        existing = sorted(glob.glob(os.path.join(STUDENT_CKPT_DIR, 'UETrack_ep*.pth.tar')))
+        existing = sorted(glob.glob(os.path.join(STUDENT_CKPT_DIR, '*.pth.tar')))
         if existing:
             if dry_run:
                 for p in existing:
