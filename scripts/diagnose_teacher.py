@@ -48,6 +48,8 @@ from lib.models.uetrack.decoder import build_decoder
 from lib.models.uetrack.task_decoder import build_task_decoder
 from lib.models.uetrack.uetrack import SUTRACK, UETrack
 
+from lib.models.uetrack.clip import TextEncoder
+
 from lib.test.tracker.utils import sample_target, transform_image_to_crop
 from lib.test.utils.hann import hann2d
 
@@ -102,31 +104,37 @@ def per_frame_iou(predictions, gt_boxes):
 # ═══════════════════════════════════════════════════════════════════════════
 
 def build_teacher(cfg, teacher_ckpt_path):
-    """Build SUTRACK teacher (fastitpnb encoder) and load checkpoint."""
-
+    """Build SUTRACK teacher (fastitpnb encoder) with text_encoder and load checkpoint."""
+    # ── Build encoder body ───────────────────────────────────────────
     body = fastitpnb(
-        pretrained=False,                     # safe — no pretrained loading
-        search_size=cfg.DATA.SEARCH.SIZE,     # 224
-        template_size=cfg.DATA.TEMPLATE.SIZE, # 112
-        drop_rate=0.0,
-        drop_path_rate=0.1,
-        attn_drop_rate=0.0,
-        init_values=0.1,
-        use_mean_pooling=True,
-        grad_ckpt=False,
-        cls_token=True,
-        pos_type='index',
-        token_type_indicate=True,
-        pretrain_type='',
-        patchembed_init='halfcopy',
-        distill_layer=cfg.TRAIN.DISTILL_LAYER_T,  # [24]
+        pretrained=False,
+        search_size=cfg.DATA.SEARCH.SIZE,
+        template_size=cfg.DATA.TEMPLATE.SIZE,
+        drop_rate=0.0, drop_path_rate=0.1, attn_drop_rate=0.0,
+        init_values=0.1, use_mean_pooling=True, grad_ckpt=False,
+        cls_token=True, pos_type='index', token_type_indicate=True,
+        pretrain_type='', patchembed_init='halfcopy',
+        distill_layer=cfg.TRAIN.DISTILL_LAYER_T,
     )
     enc = EncoderBase(body, train_encoder=False, open_layers=[], num_channels=512)
     dec = build_decoder(cfg, enc)
     task_dec = build_task_decoder(cfg, enc)
 
+    # ── Load checkpoint state_dict early to extract text_encoder weights ──
+    ckpt = torch.load(teacher_ckpt_path, map_location='cpu', weights_only=False)
+    sd = ckpt['net']
+
+    # Build lazy TextEncoder for the teacher (768→512 with cached zero-text)
+    text_encoder = TextEncoder(cfg.MODEL.TEXT_ENCODER.TYPE, 512, lazy=True)
+    # Load text_encoder weights from checkpoint (text_proj, norms; clip.* ignored)
+    te_prefix = 'text_encoder.'
+    te_sd = {k[len(te_prefix):]: v for k, v in sd.items() if k.startswith(te_prefix)}
+    if te_sd:
+        text_encoder.load_state_dict(te_sd, strict=False)
+
+    # ── Build full teacher model with text_encoder ───────────────────
     model = SUTRACK(
-        text_encoder=None,           # RGB-only — no text modality
+        text_encoder=text_encoder,
         encoder=enc,
         decoder=dec,
         task_decoder=task_dec,
@@ -134,22 +142,17 @@ def build_teacher(cfg, teacher_ckpt_path):
         task_feature_type='average',
     )
 
-    # ── Load checkpoint ──────────────────────────────────────────────
-    ckpt = torch.load(teacher_ckpt_path, map_location='cpu', weights_only=False)
-    sd = ckpt['net']
-
-    # Handle pos_embed resolution mismatch (e.g. 256→224)
+    # ── Handle pos_embed resolution mismatch ─────────────────────────
     pos_key = 'encoder.body.pos_embed'
     if pos_key in sd:
-        ckpt_pos = sd[pos_key]                         # [1, N_ckpt, C]
-        model_pos = body.pos_embed                     # [1, N_model, C]
+        ckpt_pos = sd[pos_key]
+        model_pos = body.pos_embed
         if ckpt_pos.shape != model_pos.shape:
             C = ckpt_pos.shape[2]
             total = ckpt_pos.shape[1]
             model_search = body.num_patches_search
             model_templ = body.num_patches_template
 
-            # Infer checkpoint search/template split
             ckpt_search = ckpt_templ = 0
             for s in range(1, total):
                 t = total - s
@@ -181,9 +184,15 @@ def build_teacher(cfg, teacher_ckpt_path):
         print(f'  Teacher unexpected keys ({len(unexpected)}): {unexpected[:5]}...' if len(unexpected) > 5
               else f'  Teacher unexpected keys: {unexpected}')
 
+    # ── Generate text_src once from cached zero-text embedding ───────
+    dummy = torch.zeros((1, 77), dtype=torch.long, device='cpu')
+    with torch.no_grad():
+        text_src, _ = text_encoder(dummy)  # (1, 1, 512)
+    text_src = text_src.cuda()
+
     model.cuda()
     model.eval()
-    return model
+    return model, text_src
 
 
 def build_student(cfg, student_ckpt_path):
@@ -272,7 +281,8 @@ def init_template(image, init_bbox, template_factor, template_size):
 
 
 def track_step(model, template_list, template_anno_list, image, state,
-               search_factor, search_size, output_window, task_index):
+               search_factor, search_size, output_window, task_index,
+               text_src=None):
     """Run one tracking step. Returns (new_state, conf_score)."""
     x_patch, resize_factor = sample_target(image, state, search_factor,
                                            output_sz=search_size)
@@ -282,10 +292,10 @@ def track_step(model, template_list, template_anno_list, image, state,
         # UETrack returns 3 values, SUTRACK returns 2 — ignore extras
         if isinstance(model, UETrack):
             enc_opt, _, _ = model.forward_encoder(
-                template_list, [x], template_anno_list, None, task_index)
+                template_list, [x], template_anno_list, text_src, task_index)
         else:
             enc_opt, _ = model.forward_encoder(
-                template_list, [x], template_anno_list, None, task_index)
+                template_list, [x], template_anno_list, text_src, task_index)
 
         out = model.forward_decoder(feature=enc_opt)
         score_map = out['score_map']
@@ -392,15 +402,16 @@ def main():
     preprocessor = Preprocessor()
 
     # ─── Build models ─────────────────────────────────────────────────
-    print('\n Building teacher (SUTRACK / fastitpnb) ...')
+    print('\n Building teacher (SUTRACK / fastitpnb + text_encoder) ...')
     t0 = time.time()
-    teacher = build_teacher(cfg, args.teacher_checkpoint)
+    teacher, teacher_text_src = build_teacher(cfg, args.teacher_checkpoint)
     print(f'  Done in {time.time()-t0:.1f}s')
 
     print('\n Building student (UETrack / fastitpnt_layer4) ...')
     t0 = time.time()
     student = build_student(cfg, args.checkpoint)
     print(f'  Done in {time.time()-t0:.1f}s\n')
+    # Student is evaluated without text (slim checkpoint is RGB-only)
 
     # ─── Window penalty ───────────────────────────────────────────────
     output_window = hann2d(
@@ -422,7 +433,7 @@ def main():
 
     # Build summary table header
     sep = '  '
-    hdr = (f"{'Sequence':<35}{sep}{'Teacher AUC':>11}{sep}{'Teacher NP':>10}"
+    hdr = (f"{'#':>3}{sep}{'Sequence':<35}{sep}{'Teacher AUC':>11}{sep}{'Teacher NP':>10}"
            f"{sep}{'Student AUC':>11}{sep}{'Student NP':>10}{sep}{'ΔAUC':>7}{sep}{'ΔIoU':>7}")
     print(hdr)
     print('  ' + '-' * (len(hdr) + 4))
@@ -456,14 +467,15 @@ def main():
                 break
             frame = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
 
-            # Teacher
+            # Teacher (with zero-text embedding as trained)
             state_t, _ = track_step(teacher, tpl_list, tpl_anno, frame,
                                     state_t, search_factor, search_size,
-                                    output_window, task_index)
+                                    output_window, task_index,
+                                    text_src=teacher_text_src)
             state_t = clip_box(state_t, H, W)
             teacher_preds.append(state_t)
 
-            # Student
+            # Student (RGB-only, as deployed via slim checkpoint)
             state_s, _ = track_step(student, tpl_list, tpl_anno, frame,
                                     state_s, search_factor, search_size,
                                     output_window, task_index)
@@ -494,7 +506,7 @@ def main():
         delta_auc = s_auc - t_auc
         delta_iou = s_iou_mean - t_iou_mean
 
-        print(f"  {seq['name']:<35}  {t_auc:>9.4f}   {t_np:>8.4f}   "
+        print(f"  {num:>3d}  {seq['name']:<35}  {t_auc:>9.4f}   {t_np:>8.4f}   "
               f"{s_auc:>9.4f}   {s_np:>8.4f}   {delta_auc:>+7.4f}   {delta_iou:>+7.4f}")
 
     # ─── Summary ──────────────────────────────────────────────────────
