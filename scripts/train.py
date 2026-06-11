@@ -104,6 +104,8 @@ def parse_args():
     parser.add_argument('--epochs',     type=int,   default=None)
     parser.add_argument('--batch_size',   type=int,   default=None)
     parser.add_argument('--lr_drop_epoch', type=int,   default=None)
+    parser.add_argument('--kd_weight',     type=float, default=None,
+                        help='Override KD_WEIGHT in config')
 
     # Experiment override YAML
     parser.add_argument('--experiment', type=str, default=None,
@@ -359,6 +361,8 @@ def build_config_overrides(args, staged_teacher):
         values['TRAIN']['BATCH_SIZE'] = args.batch_size
     if args.lr_drop_epoch is not None:
         values['TRAIN']['LR_DROP_EPOCH'] = args.lr_drop_epoch
+    if args.kd_weight is not None:
+        values['TRAIN']['KD_WEIGHT'] = args.kd_weight
 
     overrides['values'] = values
 
@@ -371,6 +375,7 @@ def build_config_overrides(args, staged_teacher):
     if args.epochs:        print(f'   EPOCH          → {args.epochs}')
     if args.batch_size:    print(f'   BATCH_SIZE     → {args.batch_size}')
     if args.lr_drop_epoch: print(f'   LR_DROP_EPOCH  → {args.lr_drop_epoch}')
+    if args.kd_weight:     print(f'   KD_WEIGHT      → {args.kd_weight}')
     if args.experiment:    print(f'   EXPERIMENT     → {args.experiment}')
     print()
 
