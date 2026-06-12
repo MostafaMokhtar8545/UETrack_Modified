@@ -161,11 +161,12 @@ class UETrack_Actor(BaseActor):
 
         # Distillation — controlled by config flag
         if self.cfg.TRAIN.DISTILL_ENABLED:
-            kd_loss, feat_loss, alpha_rate = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
+            kd_loss, feat_loss, alpha_rate, feat_per_layer_raw = self.compute_losses_distill(pred_dict_teacher, pred_dict_student, feature_list_teacher, feature_list_student, active_layer)
         else:
             kd_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
             feat_loss = torch.tensor(0.0, device=pred_dict_student['score_map'].device)
             alpha_rate = 0.0
+            feat_per_layer_raw = []
 
         # weighted sum
         kd_weighted = self.loss_weight['kd'] * kd_loss
@@ -206,6 +207,8 @@ class UETrack_Actor(BaseActor):
                     "IoU_teacher_distilled": iou_teacher_when_distilled,
                     "IoU_teacher_skipped": iou_teacher_when_skipped,
                     }
+            for layer_idx, raw_val in enumerate(feat_per_layer_raw):
+                status[f"Feat/layer{layer_idx}_raw"] = raw_val
             return loss, loss_adapt, status
         else:
             return loss, loss_adapt
@@ -239,12 +242,14 @@ class UETrack_Actor(BaseActor):
             feature_list_teacher[feat][middle_choose_list[feat] > 0.5].shape[0] > 0 else torch.zeros_like(feature_list_teacher[feat]).cuda()
             for feat in range(len(feature_list_teacher))]
         feat_loss_list = []
+        feat_per_layer_raw = []  # raw MSE per layer (before ratio scaling)
         for ft_i, fs_i in zip(feature_list_teacher_, feature_list_student_):
             if self.cfg.TRAIN.DISTILL_FEAT_NORM:
                 ft_i = F.normalize(ft_i, dim=-1)
                 fs_i = F.normalize(fs_i, dim=-1)
             feat_loss_i = F.mse_loss(ft_i, fs_i)
             feat_loss_list.append(feat_loss_i)
+            feat_per_layer_raw.append(feat_loss_i.detach().item())
         feat_loss_list = [feat_loss_list[each_kd] * feature_list_student[0][middle_choose_list[each_kd] > 0.5].size(0) / feature_list_student[0].size(0) if
                 feature_list_student_[each_kd].shape[0] > 0
                 else torch.tensor(0.0, dtype=torch.float).cuda()
@@ -252,4 +257,4 @@ class UETrack_Actor(BaseActor):
         feat_loss += sum(feat_loss_list) / len(feat_loss_list)
 
         alpha_rate = (ac_middle[-1] > 0.5).float().mean().item()
-        return kd_loss, feat_loss, alpha_rate
+        return kd_loss, feat_loss, alpha_rate, feat_per_layer_raw
