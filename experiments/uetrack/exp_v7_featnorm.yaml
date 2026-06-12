@@ -6,11 +6,10 @@
 # L2-normalizes teacher and student features along the channel dim
 # before computing feat MSE. Eliminates scale differences.
 #
-# Calibration (from epoch 1 diagnostic):
-#   v6 raw unnormalized MSE ≈ 105  × FEAT_WEIGHT 0.002 = weighted 0.21
-#   v7 raw normalized MSE  ≈ 0.0001 × FEAT_WEIGHT 2100 = weighted 0.21
-#   → matches v6's feat contribution exactly.
+# Calibration (from epoch 1 step 125 comparison):
+#   v6 feat_weighted = 0.212, v7 feat_weighted = 0.146 (at FEAT_WEIGHT=2100)
+#   Scaling: 2100 × 0.212 / 0.146 = 3050 → matches v6's contribution exactly.
 TRAIN:
   KD_WEIGHT: 2.0
   DISTILL_FEAT_NORM: True
-  FEAT_WEIGHT: 2100
+  FEAT_WEIGHT: 3050
