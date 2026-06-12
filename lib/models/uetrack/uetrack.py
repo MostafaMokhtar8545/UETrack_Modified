@@ -386,7 +386,7 @@ def build_uetrack(cfg):
     adaptive_layer = ADAPTIVE_NET(
         teacher_enc_chan=teacher_encoder.num_channels,
         student_enc_chan=student_encoder.num_channels,
-        num_layer=len(cfg.TRAIN.DISTILL_LAYER_T),
+        num_layer=1,  # always single-layer routing from last feature
         cfg=cfg
     )
     return teacher_model,student_model,adaptive_layer
