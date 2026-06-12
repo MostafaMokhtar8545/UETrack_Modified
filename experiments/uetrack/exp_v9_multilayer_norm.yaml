@@ -1,0 +1,25 @@
+# Experiment v9 — Multi-layer feat MSE (L2-normed), KD off
+#
+# Two layer pairs with L2-normalized features before MSE.
+# Normalization ensures fair per-layer contribution regardless
+# of feature magnitude differences between layers.
+# KD disabled — feature-only distillation.
+#
+# Layer mapping (fastitpnb teacher, fastitpnt student):
+#   Teacher layer 12 → Student layer 2  (mid)
+#   Teacher layer 24 → Student layer 4  (final)
+#
+# FEAT_WEIGHT calibrated so Loss/feat matches v8:
+#   Normalized feat MSE ≈ 0.00008 per layer
+#   Loss/feat = FEAT_WEIGHT × avg(layer MSEs)
+#   3000 × 0.00008 ≈ 0.24  (close to v7/v6's ~0.21)
+#
+# Defaults (not overridden):
+#   TEMPERATURE=3.0 (irrelevant, KD=0)
+#   LR=2e-5, FEAT_LAYER_WEIGHTS=[] (equal averaging)
+TRAIN:
+  DISTILL_LAYER_T: [12, 24]
+  DISTILL_LAYER_S: [2, 4]
+  KD_WEIGHT: 0.0
+  DISTILL_FEAT_NORM: True
+  FEAT_WEIGHT: 660

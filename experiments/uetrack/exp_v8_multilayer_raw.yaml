@@ -1,0 +1,19 @@
+# Experiment v8 — Multi-layer feat MSE (raw), KD off
+#
+# Two layer pairs for multi-scale feature distillation.
+# Raw (un-normalized) feature MSE — direct comparison.
+# KD disabled — feature-only distillation.
+#
+# Layer mapping (fastitpnb teacher, fastitpnt student):
+#   Teacher layer 12 → Student layer 2  (mid)
+#   Teacher layer 24 → Student layer 4  (final)
+#
+# Defaults (not overridden):
+#   DISTILL_FEAT_NORM=False (raw feature MSE)
+#   TEMPERATURE=3.0 (irrelevant, KD=0)
+#   LR=2e-5, FEAT_LAYER_WEIGHTS=[] (equal averaging)
+TRAIN:
+  DISTILL_LAYER_T: [12, 24]
+  DISTILL_LAYER_S: [2, 4]
+  KD_WEIGHT: 0.0
+  FEAT_WEIGHT: 0.003
