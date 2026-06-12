@@ -1,0 +1,15 @@
+# Experiment v10 — Single-layer feat-only, KD=0
+#
+# The missing cell: single-layer raw feat MSE with KD disabled.
+# Same as Exp-003 (lower-lr baseline with FEAT_WEIGHT=0.002, raw feat,
+# single-layer [24]→[4]), but with KD_WEIGHT=0.0.
+#
+# Purpose: isolate pure single-layer feat distillation without any
+# KD interference — the clean feat-only baseline that was never run.
+#
+# Defaults (not overridden):
+#   T=3.0, DISTILL_FEAT_NORM=False (raw), LR=2e-5
+#   DISTILL_LAYER_T=[24], DISTILL_LAYER_S=[4]
+TRAIN:
+  KD_WEIGHT: 0.0
+  FEAT_WEIGHT: 0.002
