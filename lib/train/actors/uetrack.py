@@ -243,8 +243,23 @@ class UETrack_Actor(BaseActor):
             for feat in range(len(feature_list_teacher))]
         feat_loss_list = []
         feat_per_layer_raw = []  # raw MSE per layer (before ratio scaling)
-        for ft_i, fs_i in zip(feature_list_teacher_, feature_list_student_):
+        for layer_idx, (ft_i, fs_i) in enumerate(zip(feature_list_teacher_, feature_list_student_)):
             if self.cfg.TRAIN.DISTILL_FEAT_NORM:
+                # ── diagnostics for feat norm ──
+                ft_norm = ft_i.norm(dim=-1)                       # [B_sel, N]
+                fs_norm = fs_i.norm(dim=-1)
+                cos_sim_raw = F.cosine_similarity(ft_i, fs_i, dim=-1)  # [B_sel, N]
+                print(
+                    f'[DIAG feat_norm layer{layer_idx}]  '
+                    f'teacher_norm: mean={ft_norm.mean().item():.3f}  '
+                    f'std={ft_norm.std().item():.3f}  '
+                    f'min={ft_norm.min().item():.3f}  max={ft_norm.max().item():.3f}  |  '
+                    f'student_norm: mean={fs_norm.mean().item():.3f}  '
+                    f'std={fs_norm.std().item():.3f}  '
+                    f'min={fs_norm.min().item():.3f}  max={fs_norm.max().item():.3f}  |  '
+                    f'cos_sim_raw: mean={cos_sim_raw.mean().item():.5f}  '
+                    f'std={cos_sim_raw.std().item():.5f}'
+                )
                 ft_i = F.normalize(ft_i, dim=-1)
                 fs_i = F.normalize(fs_i, dim=-1)
             feat_loss_i = F.mse_loss(ft_i, fs_i)
