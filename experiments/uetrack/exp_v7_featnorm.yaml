@@ -1,19 +1,16 @@
-# Experiment v7 — Feature normalization comparison
+# Experiment v7 — Feature normalization comparison (vs v6)
 #
 # Identical to v6 (base config + KD_WEIGHT=2.0, single-layer [24]/[4])
-# except DISTILL_FEAT_NORM=True.
+# except DISTILL_FEAT_NORM=True and FEAT_WEIGHT calibrated.
 #
 # L2-normalizes teacher and student features along the channel dim
-# before computing feat MSE. This eliminates scale differences between
-# the two models' features.
+# before computing feat MSE. Eliminates scale differences.
 #
-# FEAT_WEIGHT needs calibration — normalized features live on the unit
-# sphere so raw MSE is much smaller. Set to 2.0 as starting guess:
-#   v6 raw unnormalized MSE ≈ 105  → weighted 0.21
-#   v7 raw normalized MSE ≈ 0.1?   → weighted 0.20 (if FEAT_WEIGHT=2.0)
-#
-# Check epoch 1 Feat/layer0_raw and recalibrate.
+# Calibration (from epoch 1 diagnostic):
+#   v6 raw unnormalized MSE ≈ 105  × FEAT_WEIGHT 0.002 = weighted 0.21
+#   v7 raw normalized MSE  ≈ 0.0001 × FEAT_WEIGHT 2100 = weighted 0.21
+#   → matches v6's feat contribution exactly.
 TRAIN:
   KD_WEIGHT: 2.0
   DISTILL_FEAT_NORM: True
-  FEAT_WEIGHT: 2.0
+  FEAT_WEIGHT: 2100
