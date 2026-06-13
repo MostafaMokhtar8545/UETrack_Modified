@@ -498,7 +498,7 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
         {"params": [p for n, p in adaptive_net.named_parameters() if p.requires_grad]},
 
     ]
-    if is_main_process():
+    if cfg.TRAIN.DISTILL_ENABLED and is_main_process():
         print("Learnable Adaptive net parameters are shown below.")
         for n, p in adaptive_net.named_parameters():
             if p.requires_grad:

@@ -194,23 +194,28 @@ class UETrack_Actor(BaseActor):
             distill_loss = kd_weighted + feat_weighted
             distill_frac = distill_loss.item() / (loss.item() + 1e-8)
 
-            status = {"Loss/total": loss.item(),
-                    "Loss/supervised": supervised_loss.item(),
-                    "Loss/distill": distill_loss.item(),
-                    "Loss/distill_frac": distill_frac,
-                    "Loss/kd": kd_weighted.item(),
-                    "Loss/feat": feat_weighted.item(),
-                    "loss_adaptive": loss_adapt.item(),
-                    "IoU_student": mean_iou.item(),
-                    "IoU_teacher": mean_iou_teacher.item(),
-                    "Alpha_rate": alpha_rate,
-                    "IoU_distilled": iou_when_distilled,
-                    "IoU_skipped": iou_when_skipped,
-                    "IoU_teacher_distilled": iou_teacher_when_distilled,
-                    "IoU_teacher_skipped": iou_teacher_when_skipped,
-                    }
-            for layer_idx, raw_val in enumerate(feat_per_layer_raw):
-                status[f"Feat/layer{layer_idx}_raw"] = raw_val
+            if self.cfg.TRAIN.DISTILL_ENABLED:
+                status = {"Loss/total": loss.item(),
+                        "Loss/supervised": supervised_loss.item(),
+                        "Loss/distill": distill_loss.item(),
+                        "Loss/distill_frac": distill_frac,
+                        "Loss/kd": kd_weighted.item(),
+                        "Loss/feat": feat_weighted.item(),
+                        "loss_adaptive": loss_adapt.item(),
+                        "IoU_student": mean_iou.item(),
+                        "IoU_teacher": mean_iou_teacher.item(),
+                        "Alpha_rate": alpha_rate,
+                        "IoU_distilled": iou_when_distilled,
+                        "IoU_skipped": iou_when_skipped,
+                        "IoU_teacher_distilled": iou_teacher_when_distilled,
+                        "IoU_teacher_skipped": iou_teacher_when_skipped,
+                        }
+                for layer_idx, raw_val in enumerate(feat_per_layer_raw):
+                    status[f"Feat/layer{layer_idx}_raw"] = raw_val
+            else:
+                status = {"Loss/total": loss.item(),
+                          "Loss/supervised": supervised_loss.item(),
+                          "IoU_student": mean_iou.item()}
             return loss, loss_adapt, status
         else:
             return loss, loss_adapt
