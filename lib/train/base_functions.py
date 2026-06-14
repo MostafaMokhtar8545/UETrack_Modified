@@ -239,8 +239,18 @@ def build_dataloaders(cfg, settings):
     transform_joint = tfm.Transform(tfm.ToGrayscale(probability=0.05),
                                     tfm.RandomHorizontalFlip(probability=0.5))
 
-    # Build augmentation list — RandomErasing is config-togglable
+    # Build augmentation list — all augmentations are config-togglable
     _train_augs = [tfm.ToTensorAndJitter(0.2), tfm.RandomHorizontalFlip_Norm(probability=0.5)]
+    if cfg.DATA.COLOR_JITTER.ENABLED:
+        _train_augs.append(tfm.ColorJitter(
+            brightness=cfg.DATA.COLOR_JITTER.BRIGHTNESS,
+            contrast=cfg.DATA.COLOR_JITTER.CONTRAST,
+        ))
+    if cfg.DATA.GAUSSIAN_BLUR.ENABLED:
+        _train_augs.append(tfm.GaussianBlur(
+            probability=cfg.DATA.GAUSSIAN_BLUR.PROBABILITY,
+            max_sigma=cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA,
+        ))
     if cfg.DATA.RANDOM_ERASING.ENABLED:
         _train_augs.append(tfm.RandomErasing(
             probability=cfg.DATA.RANDOM_ERASING.PROBABILITY,

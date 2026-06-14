@@ -132,6 +132,16 @@ cfg.DATA.RANDOM_ERASING = edict()
 cfg.DATA.RANDOM_ERASING.ENABLED = False
 cfg.DATA.RANDOM_ERASING.PROBABILITY = 0.25
 cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA = 0.1
+# DATA.COLOR_JITTER — Brightness/contrast jitter during training
+cfg.DATA.COLOR_JITTER = edict()
+cfg.DATA.COLOR_JITTER.ENABLED = False
+cfg.DATA.COLOR_JITTER.BRIGHTNESS = 0.2
+cfg.DATA.COLOR_JITTER.CONTRAST = 0.2
+# DATA.GAUSSIAN_BLUR — Blur augmentation during training
+cfg.DATA.GAUSSIAN_BLUR = edict()
+cfg.DATA.GAUSSIAN_BLUR.ENABLED = False
+cfg.DATA.GAUSSIAN_BLUR.PROBABILITY = 0.25
+cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA = 3.0
 # Registry-sourced USE_NLP entries
 try:
     from dataset_registry import DATASET_REGISTRY as _REG2

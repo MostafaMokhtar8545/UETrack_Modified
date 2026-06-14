@@ -353,3 +353,87 @@ class RandomHorizontalFlip_Norm(RandomHorizontalFlip):
             coords_flip[1,:] = 1 - coords[1,:]
             return coords_flip
         return coords
+ 
+
+class RandomErasing(TransformBase):
+    """Randomly erase a rectangular region from the image.
+
+    Fills the erased region with the mean pixel value of the image
+    to avoid harsh contrast boundaries. Applied independently to
+    each image (different erasing for template vs search).
+    """
+    def __init__(self, probability=0.25, max_erase_area=0.1):
+        super().__init__()
+        self.probability = probability
+        self.max_erase_area = max_erase_area
+
+    def roll(self):
+        return random.random() < self.probability
+
+    def transform_image(self, image, do_erase):
+        if not do_erase:
+            return image
+        h, w = image.shape[:2]
+        # Pick a random rectangle covering up to max_erase_area of image
+        area_ratio = random.random() * self.max_erase_area
+        eh = max(5, int((h * area_ratio) ** 0.5))
+        ew = max(5, int((w * area_ratio) ** 0.5))
+        x = random.randint(0, max(0, w - ew))
+        y = random.randint(0, max(0, h - eh))
+        # Fill with per-channel mean of the image
+        mean_val = image.mean(axis=(0, 1), keepdims=True).astype(image.dtype)
+        image[y:y+eh, x:x+ew] = mean_val
+        return image
+
+
+class ColorJitter(TransformBase):
+    """Randomly adjust brightness and contrast of an image.
+
+    Brightness-only variant (no HSV saturation) to keep CPU cost low.
+    Applied on uint8 numpy arrays (H, W, C). Preserves non-RGB channels
+    (e.g. 6-channel depth inputs) by only modifying the first 3 channels.
+    """
+    def __init__(self, brightness=0.2, contrast=0.2):
+        super().__init__()
+        self.brightness = brightness
+        self.contrast = contrast
+
+    def roll(self):
+        b = 1.0 + self.brightness * (2 * random.random() - 1)
+        c = 1.0 + self.contrast * (2 * random.random() - 1)
+        return b, c
+
+    def transform_image(self, image, b, c):
+        if image.shape[-1] < 3:
+            return image
+        img = image.astype(np.float32)
+        mean = img[..., :3].mean(axis=(0, 1), keepdims=True)
+        img[..., :3] = (img[..., :3] - mean) * c + mean * b
+        img[..., :3] = np.clip(img[..., :3], 0, 255)
+        if image.shape[-1] == 6:
+            img[..., 3:] = image[..., 3:]
+        return img.astype(np.uint8)
+
+
+class GaussianBlur(TransformBase):
+    """Randomly apply Gaussian blur to an image.
+
+    Applied independently per image (template and search may differ).
+    Kernel size is derived from sigma: ksize = 2 * ceil(2 * sigma) + 1.
+    """
+    def __init__(self, probability=0.25, max_sigma=3.0):
+        super().__init__()
+        self.probability = probability
+        self.max_sigma = max_sigma
+
+    def roll(self):
+        return random.random() < self.probability
+
+    def transform_image(self, image, do_blur):
+        if not do_blur:
+            return image
+        sigma = random.random() * self.max_sigma
+        ksize = int(2 * math.ceil(2 * sigma) + 1)
+        if ksize % 2 == 0:
+            ksize += 1
+        return cv.GaussianBlur(image, (ksize, ksize), sigma)
