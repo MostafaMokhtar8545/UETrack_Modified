@@ -3,9 +3,9 @@ import yaml
 import os as _os
 import sys as _sys
 
-'''
+"""
 SUTrack
-'''
+"""
 
 cfg = edict()
 
@@ -13,8 +13,8 @@ cfg = edict()
 cfg.MODEL = edict()
 
 # TAKS_INDEX
-cfg.MODEL.TASK_NUM=5 #should be the largest index number + 1
-cfg.MODEL.TASK_INDEX = edict() # index for tasks
+cfg.MODEL.TASK_NUM = 5  # should be the largest index number + 1
+cfg.MODEL.TASK_INDEX = edict()  # index for tasks
 cfg.MODEL.TASK_INDEX.VASTTRACK = 0
 cfg.MODEL.TASK_INDEX.AERIAL_SOT_VAL = 0
 cfg.MODEL.TASK_INDEX.LASOT = 0
@@ -28,45 +28,57 @@ cfg.MODEL.TASK_INDEX.LASHER = 3
 cfg.MODEL.TASK_INDEX.VISEVENT = 4
 # Registry-sourced task indices — populated dynamically from dataset_registry
 try:
-    _reg_scripts_dir = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), 'scripts')
+    _reg_scripts_dir = _os.path.join(
+        _os.path.dirname(
+            _os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))
+        ),
+        "scripts",
+    )
     if _reg_scripts_dir not in _sys.path:
         _sys.path.insert(0, _reg_scripts_dir)
     from dataset_registry import DATASET_REGISTRY as _REG
+
     for _d in _REG:
-        setattr(cfg.MODEL.TASK_INDEX, _d['name'], _d['task_index'])
+        setattr(cfg.MODEL.TASK_INDEX, _d["name"], _d["task_index"])
 except Exception:
     pass  # fallback: standalone use without registry available
 
 
 # MODEL.LANGUAGE
 cfg.MODEL.TEXT_ENCODER = edict()
-cfg.MODEL.TEXT_ENCODER.TYPE = 'ViT-L/14' # clip: ViT-B/32, ViT-B/16, ViT-L/14, ViT-L/14@336px
+cfg.MODEL.TEXT_ENCODER.TYPE = (
+    "ViT-L/14"  # clip: ViT-B/32, ViT-B/16, ViT-L/14, ViT-L/14@336px
+)
 
 # MODEL.ENCODER
 cfg.MODEL.ENCODER = edict()
-cfg.MODEL.ENCODER.TYPE = "fastitpnb" # encoder model
+cfg.MODEL.ENCODER.TYPE = "fastitpnb"  # encoder model
 cfg.MODEL.ENCODER.DROP_PATH = 0
-cfg.MODEL.ENCODER.PRETRAIN_TYPE = "pretrained/itpn/fast_itpn_base_clipl_e1600.pt" #
-cfg.MODEL.ENCODER.PATCHEMBED_INIT = "halfcopy" # copy, halfcopy, random
-cfg.MODEL.ENCODER.USE_CHECKPOINT = False # to save the memory.
+cfg.MODEL.ENCODER.PRETRAIN_TYPE = "pretrained/itpn/fast_itpn_base_clipl_e1600.pt"  #
+cfg.MODEL.ENCODER.PATCHEMBED_INIT = "halfcopy"  # copy, halfcopy, random
+cfg.MODEL.ENCODER.USE_CHECKPOINT = False  # to save the memory.
 cfg.MODEL.ENCODER.STRIDE = 14
-cfg.MODEL.ENCODER.POS_TYPE = 'index' # type of loading the positional encoding. "interpolate" or "index".
-cfg.MODEL.ENCODER.TOKEN_TYPE_INDICATE = True # add a token_type_embedding to indicate the search, template_foreground, template_background
-cfg.MODEL.ENCODER.CLASS_TOKEN = True # class token
+cfg.MODEL.ENCODER.POS_TYPE = (
+    "index"  # type of loading the positional encoding. "interpolate" or "index".
+)
+cfg.MODEL.ENCODER.TOKEN_TYPE_INDICATE = True  # add a token_type_embedding to indicate the search, template_foreground, template_background
+cfg.MODEL.ENCODER.CLASS_TOKEN = True  # class token
 
 cfg.MODEL.ENCODER.MOE_LAYER = []
 cfg.MODEL.ENCODER.NUM_EXPERT = 1
 # MODEL.DECODER
 cfg.MODEL.DECODER = edict()
-cfg.MODEL.DECODER.TYPE = "CENTER" # MLP, CORNER, CENTER
+cfg.MODEL.DECODER.TYPE = "CENTER"  # MLP, CORNER, CENTER
 cfg.MODEL.DECODER.NUM_CHANNELS = 256
-cfg.MODEL.DECODER.CONV_TYPE = "normal" # normal: 3*3 conv, small: 1*1 conv, only for the center head for now.
+cfg.MODEL.DECODER.CONV_TYPE = (
+    "normal"  # normal: 3*3 conv, small: 1*1 conv, only for the center head for now.
+)
 cfg.MODEL.DECODER.XAVIER_INIT = True
 
 # MODEL.TASK_DECODER
 cfg.MODEL.TASK_DECODER = edict()
 cfg.MODEL.TASK_DECODER.NUM_CHANNELS = 256
-cfg.MODEL.TASK_DECODER.FEATURE_TYPE = "average" # class: using class token, average: average the feature, text: using the text token
+cfg.MODEL.TASK_DECODER.FEATURE_TYPE = "average"  # class: using class token, average: average the feature, text: using the text token
 
 # TRAIN
 cfg.TRAIN = edict()
@@ -78,13 +90,13 @@ cfg.TRAIN.BATCH_SIZE = 32
 cfg.TRAIN.NUM_WORKER = 4
 cfg.TRAIN.OPTIMIZER = "ADAMW"
 cfg.TRAIN.ENCODER_MULTIPLIER = 0.1  # encoder's LR = this factor * LR
-cfg.TRAIN.FREEZE_ENCODER = False # for freezing the parameters of encoder
-cfg.TRAIN.ENCODER_OPEN = [] # only for debug, open some layers of encoder when FREEZE_ENCODER is True
-cfg.TRAIN.CE_WEIGHT = 1.0 # weight for cross-entropy loss
+cfg.TRAIN.FREEZE_ENCODER = False  # for freezing the parameters of encoder
+cfg.TRAIN.ENCODER_OPEN = []  # only for debug, open some layers of encoder when FREEZE_ENCODER is True
+cfg.TRAIN.CE_WEIGHT = 1.0  # weight for cross-entropy loss
 cfg.TRAIN.GIOU_WEIGHT = 2.0
 cfg.TRAIN.L1_WEIGHT = 5.0
 cfg.TRAIN.TASK_CE_WEIGHT = 1.0
-cfg.TRAIN.PRINT_INTERVAL = 50 # interval to print the training log
+cfg.TRAIN.PRINT_INTERVAL = 50  # interval to print the training log
 cfg.TRAIN.GRAD_CLIP_NORM = 0.1
 cfg.TRAIN.AMP = True
 cfg.TRAIN.FIX_BN = False
@@ -92,11 +104,13 @@ cfg.TRAIN.FIX_BN = False
 cfg.TRAIN.SCHEDULER = edict()
 cfg.TRAIN.SCHEDULER.TYPE = "step"
 cfg.TRAIN.SCHEDULER.DECAY_RATE = 0.1
-cfg.TRAIN.TYPE = "normal" # normal, peft, fft, text_frozen
+cfg.TRAIN.WARMUP_EPOCHS = 0
+cfg.TRAIN.MIN_LR = 0.0
+cfg.TRAIN.TYPE = "normal"  # normal, peft, fft, text_frozen
 cfg.TRAIN.PRETRAINED_PATH = None
-#DISTILL
+# DISTILL
 cfg.TRAIN.TEMPERATURE = 1.0
-cfg.TRAIN.TEACHER_TYPE = 'fastitpns'
+cfg.TRAIN.TEACHER_TYPE = "fastitpns"
 cfg.TRAIN.DISTILL_LAYER_T = []
 cfg.TRAIN.DISTILL_LAYER_S = []
 cfg.TRAIN.KD_WEIGHT = 5.0
@@ -104,8 +118,12 @@ cfg.TRAIN.FEAT_WEIGHT = 0.2
 cfg.TRAIN.FEAT_HEAD_WEIGHT = 1.0
 cfg.TRAIN.TEACHER_PATH = ""
 # DISTILL toggles — flags for distillation experimentation
-cfg.TRAIN.DISTILL_ENABLED = False     # master switch: True runs compute_losses_distill, False zeros losses
-cfg.TRAIN.DISTILL_FEAT_NORM = False   # feature normalization inside compute_losses_distill
+cfg.TRAIN.DISTILL_ENABLED = (
+    False  # master switch: True runs compute_losses_distill, False zeros losses
+)
+cfg.TRAIN.DISTILL_FEAT_NORM = (
+    False  # feature normalization inside compute_losses_distill
+)
 # DATA
 cfg.DATA = edict()
 cfg.DATA.MEAN = [0.485, 0.456, 0.406]
@@ -113,9 +131,11 @@ cfg.DATA.STD = [0.229, 0.224, 0.225]
 cfg.DATA.MAX_SAMPLE_INTERVAL = 200
 cfg.DATA.SAMPLER_MODE = "order"
 cfg.DATA.LOADER = "tracking"
-cfg.DATA.MULTI_MODAL_VISION = True # vision multi-modal
-cfg.DATA.MULTI_MODAL_LANGUAGE = True  # cached zero-text CLIP embedding — no CLIP load needed
-cfg.DATA.USE_NLP = edict() # using the text of the dataset
+cfg.DATA.MULTI_MODAL_VISION = True  # vision multi-modal
+cfg.DATA.MULTI_MODAL_LANGUAGE = (
+    True  # cached zero-text CLIP embedding — no CLIP load needed
+)
+cfg.DATA.USE_NLP = edict()  # using the text of the dataset
 cfg.DATA.USE_NLP.LASOT = False
 cfg.DATA.USE_NLP.GOT10K = False
 cfg.DATA.USE_NLP.COCO = False
@@ -145,13 +165,20 @@ cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA = 3.0
 # Registry-sourced USE_NLP entries
 try:
     from dataset_registry import DATASET_REGISTRY as _REG2
+
     for _d in _REG2:
-        setattr(cfg.DATA.USE_NLP, _d['name'], _d['use_nlp'])
+        setattr(cfg.DATA.USE_NLP, _d["name"], _d["use_nlp"])
 except Exception:
     pass
 # DATA.TRAIN
 cfg.DATA.TRAIN = edict()
-cfg.DATA.TRAIN.DATASETS_NAME = ["MTC_SOT_P1", "MTC_SOT_P2", "MTC_SOT_FRAMES", "MTC_SOT_P3", "MTC_SOT_P4"]
+cfg.DATA.TRAIN.DATASETS_NAME = [
+    "MTC_SOT_P1",
+    "MTC_SOT_P2",
+    "MTC_SOT_FRAMES",
+    "MTC_SOT_P3",
+    "MTC_SOT_P4",
+]
 cfg.DATA.TRAIN.DATASETS_RATIO = [1, 1, 1, 1, 1]
 cfg.DATA.TRAIN.SAMPLE_PER_EPOCH = 60000
 # DATA.VAL
@@ -161,7 +188,7 @@ cfg.DATA.VAL.DATASETS_RATIO = [1]
 cfg.DATA.VAL.SAMPLE_PER_EPOCH = 1000
 # DATA.SEARCH
 cfg.DATA.SEARCH = edict()
-cfg.DATA.SEARCH.NUMBER = 1  #number of search region, only support 1 for now.
+cfg.DATA.SEARCH.NUMBER = 1  # number of search region, only support 1 for now.
 cfg.DATA.SEARCH.SIZE = 256
 cfg.DATA.SEARCH.FACTOR = 4.0
 cfg.DATA.SEARCH.CENTER_JITTER = 3.5
@@ -181,7 +208,7 @@ cfg.TEST.TEMPLATE_SIZE = 256
 cfg.TEST.SEARCH_FACTOR = 2.0
 cfg.TEST.SEARCH_SIZE = 128
 cfg.TEST.EPOCH = 500
-cfg.TEST.WINDOW = False # window penalty
+cfg.TEST.WINDOW = False  # window penalty
 cfg.TEST.NUM_TEMPLATES = 1
 
 cfg.TEST.UPDATE_INTERVALS = edict()
@@ -256,9 +283,6 @@ cfg.TEST.OPT.SUBPIXEL_DET_EPS = 1e-6
 cfg.TEST.OPT.SUBPIXEL_MAX_SHIFT = 0.5
 
 
-
-
-
 def _edict2dict(dest_dict, src_edict):
     if isinstance(dest_dict, dict) and isinstance(src_edict, dict):
         for k, v in src_edict.items():
@@ -274,7 +298,7 @@ def _edict2dict(dest_dict, src_edict):
 def gen_config(config_file):
     cfg_dict = {}
     _edict2dict(cfg_dict, cfg)
-    with open(config_file, 'w') as f:
+    with open(config_file, "w") as f:
         yaml.dump(cfg_dict, f, default_flow_style=False)
 
 
