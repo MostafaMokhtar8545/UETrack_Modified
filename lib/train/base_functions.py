@@ -1,6 +1,7 @@
 import torch
 from torch.utils.data.distributed import DistributedSampler
 import torch.nn as nn
+import os
 
 # datasets related
 from lib.train.dataset import AICDataset
@@ -12,6 +13,14 @@ from lib.train.dataset import Otb99_lang, Tnl2k, RefCOCOSeq
 from lib.train.data import sampler, opencv_loader, processing, LTRLoader
 import lib.train.data.transforms as tfm
 from lib.utils.misc import is_main_process
+
+# ── Shared dataset registry ──────────────────────────────────────────────────────
+import sys as _sys
+_REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+_SCRIPTS = os.path.join(_REPO, 'scripts')
+if _SCRIPTS not in _sys.path:
+    _sys.path.insert(0, _SCRIPTS)
+from dataset_registry import DATASET_REGISTRY, KNOWN_DATASET_NAMES, NAMED_KEYS
 
 def update_settings(settings, cfg):
     settings.print_interval = cfg.TRAIN.PRINT_INTERVAL
@@ -45,24 +54,14 @@ def names2datasets(name_list: list, settings, image_loader):
                         "COCO17", "VID", "TRACKINGNET", "IMAGENET1K",
                         "DepthTrack_train", "DepthTrack_val", "LasHeR_all", "LasHeR_train", "LasHeR_val", "VisEvent",
                         "REFCOCOG", "TNL2K_train", "OTB99_train", "VASTTRACK",
-                        "MTC_SOT_P1", "MTC_SOT_P2", "MTC_SOT_FRAMES", "MTC_SOT_P3", "MTC_SOT_P4",
-                        "AERIAL_SOT_VAL"]
+                        "AERIAL_SOT_VAL"] + KNOWN_DATASET_NAMES
 
-        if name == "MTC_SOT_P1":
-            datasets.append(AerialSOTDataset(root=settings.env.mtc_sot_p1_path, name='MTC_SOT_P1', image_loader=image_loader))
+        # Registry-based datasets (all use AerialSOTDataset with env path lookup)
+        if name in NAMED_KEYS:
+            attr = NAMED_KEYS[name]
+            datasets.append(AerialSOTDataset(root=getattr(settings.env, attr), name=name, image_loader=image_loader))
+            continue
 
-        if name == "MTC_SOT_P2":
-            datasets.append(AerialSOTDataset(root=settings.env.mtc_sot_p2_path, name='MTC_SOT_P2', image_loader=image_loader))
-
-        if name == "MTC_SOT_FRAMES":
-            datasets.append(AerialSOTDataset(root=settings.env.mtc_sot_frames_path, name='MTC_SOT_FRAMES', image_loader=image_loader))
-
-        if name == "MTC_SOT_P3":
-            datasets.append(AerialSOTDataset(root=settings.env.mtc_sot_p3_path, name='MTC_SOT_P3', image_loader=image_loader))
-
-        if name == "MTC_SOT_P4":
-            datasets.append(AerialSOTDataset(root=settings.env.mtc_sot_p4_path, name='MTC_SOT_P4', image_loader=image_loader))
-            
         if name == "AERIAL_SOT_VAL":
             datasets.append(AerialSOTDataset(root=settings.env.aerial_sot_val_path, name='AERIAL_SOT_VAL', image_loader=image_loader))
 

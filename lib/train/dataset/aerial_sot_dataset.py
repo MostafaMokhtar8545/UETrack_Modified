@@ -53,6 +53,8 @@ class AerialSOTDataset(BaseVideoDataset):
 
             ann_path = os.path.join(seq_dir, 'annotation')
             if not os.path.exists(ann_path):
+                ann_path = os.path.join(seq_dir, 'annotation.txt')
+            if not os.path.exists(ann_path):
                 print(f"  [{self._name}] Skipping {seq_name} — no annotation file")
                 continue
 

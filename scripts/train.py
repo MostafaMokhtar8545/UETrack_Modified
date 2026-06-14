@@ -2,46 +2,25 @@
 """
 train.py — UETrack fine-tuning script
 
-Single dataset (shorthand):
-    python scripts/train.py \
-        --train_dataset /path/to/train \
-        --val_dataset   /path/to/val \
-        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
+Usage:
+    python scripts/train.py \\
+        --mtc_p1 /path/to/mtc_sot_p1 \\
+        --mtc_p2 /path/to/mtc_sot_p2 \\
+        --webuav_part1 /path/to/webuav_part1 \\
+        --val_dataset   /path/to/val \\
+        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \\
         --teacher_checkpoint checkpoints/sutrack_base.pth.tar
 
-Multi-dataset (legacy 5-partition shorthand):
-    python scripts/train.py \
-        --p1     /path/to/mtc_sot_p1 \
-        --p2     /path/to/mtc_sot_p2 \
-        --p3     /path/to/mtc_sot_p3 \
-        --p4     /path/to/mtc_sot_p4 \
-        --frames /path/to/aerial_sot_frames \
-        --val_dataset   /path/to/val \
-        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
-        --teacher_checkpoint checkpoints/sutrack_base.pth.tar
+Any known dataset flag can be used (--mtc_p1, --mtc_p2, --mtc_p3, --mtc_p4,
+--mtc_frames, --webuav_part1, --webuav_part2, --webuav_part3, --webuav_part4).
+At least one must be provided. Ratios are auto-calculated from sequence counts.
 
-Flexible N-dataset mode (use as many datasets as you want):
-    python scripts/train.py \
-        --datasets /path/ds1 /path/ds2 /path/ds3 \
-        --ratios   2 3 1 \
-        --val_dataset   /path/to/val \
-        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
-        --teacher_checkpoint checkpoints/sutrack_base.pth.tar
+Debug mode (dry-run):
+    python scripts/train.py --mtc_p1 /path --val_dataset /path \\
+        --checkpoint ckpt.pth.tar --teacher_checkpoint ckpt.pth.tar --debug
 
-Debug mode (dry-run — shows what would happen, no staging or patching):
-    python scripts/train.py \
-        --datasets /path/ds1 /path/ds2 \
-        --ratios   1 2 \
-        --val_dataset   /path/to/val \
-        --checkpoint    checkpoints/uetrack_small_pretrained.pth.tar \
-        --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
-        --debug
-
-Optional overrides (all modes):
-    --seed 42
-    --lr 1e-4
-    --epochs 300
-    --batch_size 16
+Optional overrides:
+    --seed 42  --lr 1e-4  --epochs 300  --batch_size 16
 """
 
 import os
@@ -54,6 +33,11 @@ import argparse
 import re
 import warnings
 warnings.filterwarnings("ignore", message="TypedStorage is deprecated")
+
+# ─── Ensure scripts/ is on sys.path for shared module imports ────────────────────
+SCRIPTS_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
 
 # ─── Constants and paths ───────────────────────────────────────────────────────
 
@@ -68,28 +52,21 @@ TEACHER_CKPT_DIR  = os.path.join(SAVE_DIR, 'checkpoints', 'train', 'sutrack', 's
 
 LOCAL_TRAIN_PATH  = os.path.join(REPO_DIR, 'lib', 'train', 'admin', 'local.py')
 
+# ─── Import shared dataset registry ──────────────────────────────────────────────
+from dataset_registry import (
+    DATASET_REGISTRY,
+    NAMED_KEYS as _NAMED_KEYS,
+    calculate_ratios as _calculate_ratios,
+)
+
 # ─── Argument Parsing ──────────────────────────────────────────────────────────
 
 def parse_args():
     parser = argparse.ArgumentParser(description='UETrack fine-tuning script')
 
-    # Simple mode
-    parser.add_argument('--train_dataset', type=str, default=None,
-                        help='Path to training dataset (single-dataset shorthand)')
-
-    # Legacy 5-partition mode
-    parser.add_argument('--p1',     type=str, default=None, help='Path to MTC Aerial SOT Training P1')
-    parser.add_argument('--p2',     type=str, default=None, help='Path to MTC Aerial SOT Training P2')
-    parser.add_argument('--p3',     type=str, default=None, help='Path to MTC Aerial SOT Training P3')
-    parser.add_argument('--p4',     type=str, default=None, help='Path to MTC Aerial SOT Training P4')
-    parser.add_argument('--frames', type=str, default=None, help='Path to Aerial SOT Training Frames')
-
-    # Flexible N-dataset mode
-    parser.add_argument('--datasets', type=str, nargs='+', default=None,
-                        help='Paths to N training datasets (flexible mode)')
-    parser.add_argument('--ratios', type=int, nargs='+', default=None,
-                        help='Sampling ratios for each dataset in --datasets (must match count). '
-                             'Defaults to 1 for each dataset if omitted.')
+    # Dataset flags (one per known dataset)
+    for d in DATASET_REGISTRY:
+        parser.add_argument(f'--{d["flag"]}', type=str, default=None, help=d['help'])
 
     # Shared required
     parser.add_argument('--val_dataset',        type=str, required=True)
@@ -127,58 +104,24 @@ def parse_args():
 
 
 def validate_args(args):
-    """
-    Resolve which mode is active and populate args.resolved_datasets / args.resolved_ratios.
-    Priority: --datasets > legacy 5-partition > --train_dataset
-    """
-    five_partition_args = [args.p1, args.p2, args.p3, args.p4, args.frames]
-    any_p = any(v is not None for v in five_partition_args)
-    all_p = all(v is not None for v in five_partition_args)
+    """Collect provided dataset flags and populate args.resolved_datasets / args.resolved_names."""
+    resolved_datasets = []
+    resolved_names = []
+    for d in DATASET_REGISTRY:
+        val = getattr(args, d['flag'])
+        if val is not None:
+            resolved_datasets.append(val)
+            resolved_names.append(d['name'])
 
-    modes_active = sum([
-        args.datasets is not None,
-        any_p,
-        args.train_dataset is not None,
-    ])
-
-    if modes_active > 1:
-        print('\n Error: mix of --datasets, partition args (--p1…--frames), and --train_dataset. '
-              'Use exactly one mode.\n')
+    if not resolved_datasets:
+        print('\n Error: no dataset paths provided. Use at least one dataset flag '
+              '(--mtc_p1, --webuav_part1, etc.) and always --val_dataset, --checkpoint, '
+              '--teacher_checkpoint.\n')
         sys.exit(1)
 
-    if modes_active == 0:
-        print('\n Error: no training data provided. Use --datasets, partition args, or --train_dataset.\n')
-        sys.exit(1)
-
-    # ── Flexible N-dataset mode ────────────────────────────────────────────────
-    if args.datasets is not None:
-        if args.ratios is not None and len(args.ratios) != len(args.datasets):
-            print(f'\n Error: --ratios has {len(args.ratios)} value(s) but --datasets has '
-                  f'{len(args.datasets)}. They must match.\n')
-            sys.exit(1)
-        args.resolved_datasets = args.datasets
-        args.resolved_ratios   = args.ratios if args.ratios is not None else [1] * len(args.datasets)
-        args.mode = 'flexible'
-        return
-
-    # ── Legacy 5-partition mode ────────────────────────────────────────────────
-    if any_p:
-        if not all_p:
-            missing = [name for name, val in [
-                ('--p1', args.p1), ('--p2', args.p2), ('--p3', args.p3),
-                ('--p4', args.p4), ('--frames', args.frames)
-            ] if val is None]
-            print(f'\n Error: partial partition args. Missing: {", ".join(missing)}\n')
-            sys.exit(1)
-        args.resolved_datasets = [args.p1, args.p2, args.p3, args.p4, args.frames]
-        args.resolved_ratios   = [2, 3, 1, 2, 3]
-        args.mode = 'multi'
-        return
-
-    # ── Single-dataset mode ────────────────────────────────────────────────────
-    args.resolved_datasets = [args.train_dataset]
-    args.resolved_ratios   = [1]
-    args.mode = 'single'
+    args.resolved_datasets = resolved_datasets
+    args.resolved_names    = resolved_names
+    args.resolved_ratios   = None  # auto-calculated from seq counts
 
 # ─── Path Setup ────────────────────────────────────────────────────────────────
 
@@ -257,29 +200,23 @@ def generate_local_file(dry_run=False):
     print('local.py generated')
 
 
-def patch_local_file(val_dataset, datasets, dry_run=False):
+def patch_local_file(val_dataset, datasets, names, dry_run=False):
     """
     Patch local.py with N datasets.
-    First dataset is always aliased to lasot_dir and mtc_sot_p1_path (repo convention).
-    Additional datasets get mtc_sot_p<N>_path keys.
+
+    Each dataset's attribute key is determined by its registry name:
+      - MTC_SOT_P1-4     → mtc_sot_p{1..4}_path
+      - MTC_SOT_FRAMES   → mtc_sot_frames_path
+      - WEBUAV_PART{1..4} → webuav_part{1..4}_path
+
+    First dataset is always aliased to lasot_dir as well (repo convention).
     """
     abs_val = os.path.abspath(val_dataset)
     abs_ds  = [os.path.abspath(d) for d in datasets]
 
-    # Build injection block
-    # Key names follow the repo convention: p1–p4 use mtc_sot_p<N>_path,
-    # the 5th slot uses mtc_sot_frames_path (matching the original multi-mode),
-    # anything beyond 5 falls back to generic indexed keys.
-    _KEY_NAMES = {
-        1: 'mtc_sot_p1_path    ',
-        2: 'mtc_sot_p2_path    ',
-        3: 'mtc_sot_p3_path    ',
-        4: 'mtc_sot_p4_path    ',
-        5: 'mtc_sot_frames_path',
-    }
     lines = [f"        self.lasot_dir = '{abs_ds[0]}'"]
-    for i, d in enumerate(abs_ds, start=1):
-        key = _KEY_NAMES.get(i, f'mtc_sot_p{i}_path      ')
+    for i, (d, name) in enumerate(zip(abs_ds, names), start=1):
+        key = _NAMED_KEYS.get(name, f'extra_ds_{i}_path     ')
         lines.append(f"        self.{key} = '{d}'")
     lines.append(f"        self.aerial_sot_val_path = '{abs_val}'")
     injection = '\n'.join(lines)
@@ -311,24 +248,6 @@ def patch_local_file(val_dataset, datasets, dry_run=False):
 
 # ─── Config Overrides (in-memory, no file mutation) ────────────────────────────
 
-# Dataset name map for known paths / legacy partition keys
-_DATASET_NAME_MAP = {
-    'p1':     'MTC_SOT_P1',
-    'p2':     'MTC_SOT_P2',
-    'p3':     'MTC_SOT_P3',
-    'p4':     'MTC_SOT_P4',
-    'frames': 'MTC_SOT_FRAMES',
-}
-
-def _infer_dataset_name(path, index):
-    """Infer a DATASETS_NAME entry from path basename. Falls back to MTC_SOT_DS<N>."""
-    base = os.path.basename(path.rstrip('/'))
-    for key, name in _DATASET_NAME_MAP.items():
-        if key in base.lower():
-            return name
-    return f'MTC_SOT_DS{index}'
-
-
 def build_config_overrides(args, staged_teacher):
     """
     Build an overrides dict from CLI args (no file mutation).
@@ -344,12 +263,13 @@ def build_config_overrides(args, staged_teacher):
         overrides['experiment_yaml'] = os.path.abspath(args.experiment)
 
     # Build direct value overrides from CLI args
-    dataset_names = [_infer_dataset_name(d, i+1) for i, d in enumerate(args.resolved_datasets)]
+    dataset_names = args.resolved_names
+    auto_ratios = _calculate_ratios(dataset_names, args.resolved_ratios)
     values = {
         'DATA': {
             'TRAIN': {
                 'DATASETS_NAME': dataset_names,
-                'DATASETS_RATIO': args.resolved_ratios,
+                'DATASETS_RATIO': auto_ratios,
             }
         },
         'TRAIN': {
@@ -377,7 +297,7 @@ def build_config_overrides(args, staged_teacher):
     # Print summary
     print('\n Config overrides:')
     print(f'   DATASETS_NAME  → {dataset_names}')
-    print(f'   DATASETS_RATIO → {args.resolved_ratios}')
+    print(f'   DATASETS_RATIO → {auto_ratios}')
     print(f'   TEACHER_PATH   → {staged_teacher}')
     if args.lr:            print(f'   LR             → {args.lr}')
     if args.epochs:        print(f'   EPOCH          → {args.epochs}')
@@ -399,9 +319,12 @@ def main():
 
     debug = args.debug
 
+    # Calculate display ratios early (for printing)
+    dataset_names = args.resolved_names
+    display_ratios = _calculate_ratios(dataset_names, args.resolved_ratios)
+
     print('\n UETrack Training' + (' [DEBUG / DRY-RUN]' if debug else ''))
-    print(f'  mode              : {args.mode}')
-    for i, (d, r) in enumerate(zip(args.resolved_datasets, args.resolved_ratios), start=1):
+    for i, (d, r) in enumerate(zip(args.resolved_datasets, display_ratios), start=1):
         print(f'  dataset[{i}]  (ratio {r}): {d}')
     print(f'  val_dataset       : {args.val_dataset}')
     print(f'  checkpoint        : {args.checkpoint}')
@@ -421,6 +344,7 @@ def main():
     patch_local_file(
         val_dataset=args.val_dataset,
         datasets=args.resolved_datasets,
+        names=args.resolved_names,
         dry_run=debug,
     )
     overrides = build_config_overrides(args, staged_teacher)

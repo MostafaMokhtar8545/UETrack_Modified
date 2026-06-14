@@ -1,5 +1,7 @@
 from easydict import EasyDict as edict
 import yaml
+import os as _os
+import sys as _sys
 
 '''
 SUTrack
@@ -14,11 +16,6 @@ cfg.MODEL = edict()
 cfg.MODEL.TASK_NUM=5 #should be the largest index number + 1
 cfg.MODEL.TASK_INDEX = edict() # index for tasks
 cfg.MODEL.TASK_INDEX.VASTTRACK = 0
-cfg.MODEL.TASK_INDEX.MTC_SOT_P1 = 0
-cfg.MODEL.TASK_INDEX.MTC_SOT_P2 = 0
-cfg.MODEL.TASK_INDEX.MTC_SOT_FRAMES = 0
-cfg.MODEL.TASK_INDEX.MTC_SOT_P3 = 0
-cfg.MODEL.TASK_INDEX.MTC_SOT_P4 = 0
 cfg.MODEL.TASK_INDEX.AERIAL_SOT_VAL = 0
 cfg.MODEL.TASK_INDEX.LASOT = 0
 cfg.MODEL.TASK_INDEX.TRACKINGNET = 0
@@ -29,6 +26,16 @@ cfg.MODEL.TASK_INDEX.OTB99_LANG = 1
 cfg.MODEL.TASK_INDEX.DEPTHTRACK = 2
 cfg.MODEL.TASK_INDEX.LASHER = 3
 cfg.MODEL.TASK_INDEX.VISEVENT = 4
+# Registry-sourced task indices — populated dynamically from dataset_registry
+try:
+    _reg_scripts_dir = _os.path.join(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))), 'scripts')
+    if _reg_scripts_dir not in _sys.path:
+        _sys.path.insert(0, _reg_scripts_dir)
+    from dataset_registry import DATASET_REGISTRY as _REG
+    for _d in _REG:
+        setattr(cfg.MODEL.TASK_INDEX, _d['name'], _d['task_index'])
+except Exception:
+    pass  # fallback: standalone use without registry available
 
 
 # MODEL.LANGUAGE
@@ -111,12 +118,6 @@ cfg.DATA.MULTI_MODAL_LANGUAGE = True  # cached zero-text CLIP embedding — no C
 cfg.DATA.USE_NLP = edict() # using the text of the dataset
 cfg.DATA.USE_NLP.LASOT = False
 cfg.DATA.USE_NLP.GOT10K = False
-cfg.DATA.USE_NLP.MTC_SOT_P1 = False
-cfg.DATA.USE_NLP.MTC_SOT_P2 = False
-cfg.DATA.USE_NLP.MTC_SOT_FRAMES = False
-cfg.DATA.USE_NLP.MTC_SOT_P3 = False
-cfg.DATA.USE_NLP.MTC_SOT_P4 = False
-cfg.DATA.USE_NLP.AERIAL_SOT_VAL = False
 cfg.DATA.USE_NLP.COCO = False
 cfg.DATA.USE_NLP.TRACKINGNET = False
 cfg.DATA.USE_NLP.VASTTRACK = False
@@ -126,6 +127,13 @@ cfg.DATA.USE_NLP.OTB99_LANG = False
 cfg.DATA.USE_NLP.DEPTHTRACK = False
 cfg.DATA.USE_NLP.LASHER = False
 cfg.DATA.USE_NLP.VISEVENT = False
+# Registry-sourced USE_NLP entries
+try:
+    from dataset_registry import DATASET_REGISTRY as _REG2
+    for _d in _REG2:
+        setattr(cfg.DATA.USE_NLP, _d['name'], _d['use_nlp'])
+except Exception:
+    pass
 # DATA.TRAIN
 cfg.DATA.TRAIN = edict()
 cfg.DATA.TRAIN.DATASETS_NAME = ["MTC_SOT_P1", "MTC_SOT_P2", "MTC_SOT_FRAMES", "MTC_SOT_P3", "MTC_SOT_P4"]
