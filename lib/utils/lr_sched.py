@@ -41,3 +41,19 @@ class CosineWarmUp:
             )
         for param_group in self.optimizer.param_groups:
             param_group["lr"] = lr
+
+    def get_last_lr(self):
+        """Return current learning rates (for trainer's stats logging)."""
+        return [group["lr"] for group in self.optimizer.param_groups]
+
+    def _get_lr(self, epoch):
+        """Compute LR for a given 1-indexed epoch (for trainer's stats fallback)."""
+        if epoch <= self.cfg.TRAIN.WARMUP_EPOCHS:
+            lr = self.cfg.TRAIN.LR * epoch / self.cfg.TRAIN.WARMUP_EPOCHS
+        else:
+            t_cur = epoch - self.cfg.TRAIN.WARMUP_EPOCHS - 1
+            t_max = self.cfg.TRAIN.EPOCH - self.cfg.TRAIN.WARMUP_EPOCHS
+            lr = self.cfg.TRAIN.MIN_LR + (
+                self.cfg.TRAIN.LR - self.cfg.TRAIN.MIN_LR
+            ) * 0.5 * (1.0 + math.cos(math.pi * t_cur / t_max))
+        return [lr]
