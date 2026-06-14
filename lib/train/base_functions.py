@@ -239,9 +239,15 @@ def build_dataloaders(cfg, settings):
     transform_joint = tfm.Transform(tfm.ToGrayscale(probability=0.05),
                                     tfm.RandomHorizontalFlip(probability=0.5))
 
-    transform_train = tfm.Transform(tfm.ToTensorAndJitter(0.2),
-                                    tfm.RandomHorizontalFlip_Norm(probability=0.5),
-                                    tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
+    # Build augmentation list — RandomErasing is config-togglable
+    _train_augs = [tfm.ToTensorAndJitter(0.2), tfm.RandomHorizontalFlip_Norm(probability=0.5)]
+    if cfg.DATA.RANDOM_ERASING.ENABLED:
+        _train_augs.append(tfm.RandomErasing(
+            probability=cfg.DATA.RANDOM_ERASING.PROBABILITY,
+            max_erase_area=cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA,
+        ))
+    _train_augs.append(tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
+    transform_train = tfm.Transform(*_train_augs)
 
     # The tracking pairs processing module
     output_sz = settings.output_sz

@@ -127,6 +127,11 @@ cfg.DATA.USE_NLP.OTB99_LANG = False
 cfg.DATA.USE_NLP.DEPTHTRACK = False
 cfg.DATA.USE_NLP.LASHER = False
 cfg.DATA.USE_NLP.VISEVENT = False
+# DATA.RANDOM_ERASING — RandomErasing augmentation during training
+cfg.DATA.RANDOM_ERASING = edict()
+cfg.DATA.RANDOM_ERASING.ENABLED = False
+cfg.DATA.RANDOM_ERASING.PROBABILITY = 0.25
+cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA = 0.1
 # Registry-sourced USE_NLP entries
 try:
     from dataset_registry import DATASET_REGISTRY as _REG2

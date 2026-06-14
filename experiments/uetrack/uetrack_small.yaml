@@ -37,6 +37,10 @@ DATA:
   USE_NLP:
     TNL2K: False
     OTB99_LANG: False
+  RANDOM_ERASING:
+    ENABLED: False                # Toggle RandomErasing augmentation
+    PROBABILITY: 0.25             # Per-image probability of erasing
+    MAX_ERASE_AREA: 0.1           # Max erased area as fraction of image
 
 MODEL:
   ENCODER:
