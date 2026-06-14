@@ -502,7 +502,7 @@ def parse_args():
     # Required
     p.add_argument("--mode",       required=True, choices=MODES, help="Inference mode")
     p.add_argument("--dataset",    required=True, help="Path to dataset root")
-    p.add_argument("--checkpoint", required=True, help="Path to checkpoint (.pth.tar)")
+    p.add_argument("--checkpoint", default=None, help="Path to checkpoint (.pth.tar). If omitted, the best checkpoint from the last training run is auto-discovered.")
 
     # Tracker config
     p.add_argument("--tracker_name",  default="uetrack",       help="Tracker name")
@@ -531,12 +531,41 @@ def parse_args():
 
     return p.parse_args()
 
+def resolve_checkpoint(args):
+    """Return the checkpoint path -- either user-specified or auto-discovered best."""
+    if args.checkpoint is not None:
+        return args.checkpoint
+
+    # Auto-discover: look for the best checkpoint from the last training run
+    import glob as _glob
+    ckpt_dir = os.path.join(ROOT, "uetrack_finetune", "checkpoints", "train",
+                             args.tracker_name, args.tracker_param)
+
+    # Prefer global-best, then window-best (highest IoU), then last epoch
+    candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "best_ep*.pth.tar")))
+    if not candidates:
+        # Window-best / last-epoch checkpoints (epXXXX_*.pth.tar)
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "ep*.pth.tar")))
+    if not candidates:
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "last_ep*.pth.tar")))
+
+    if candidates:
+        ckpt = candidates[-1]
+        print(f"\n  [auto] No --checkpoint given — using best found: {ckpt}")
+        return ckpt
+
+    # Fallback: let the parameter config resolve its default (original pretrained)
+    print(f"\n  [auto] No fine-tuned checkpoint found in {ckpt_dir}")
+    print(f"  [auto] Falling back to the parameter-config default checkpoint.")
+    return None
 
 def main():
     args = parse_args()
 
     if args.mode in ("manifest-eval", "manifest-test") and not args.manifest:
         raise ValueError("--manifest is required for manifest-eval and manifest-test modes")
+
+    args.checkpoint = resolve_checkpoint(args)
 
     print(f"\n  Mode       : {args.mode}")
     print(f"  Dataset    : {args.dataset}")
@@ -546,7 +575,9 @@ def main():
     tracker_obj = Tracker(args.tracker_name, args.tracker_param, args.dataset_name)
     params = tracker_obj.get_parameters()
     params.debug = args.debug
-    params.checkpoint = args.checkpoint
+    if args.checkpoint is not None:
+        params.checkpoint = args.checkpoint
+    # else: keep the parameter-config default checkpoint path
     params.use_onnx = args.use_onnx
     params.onnx_model = args.onnx_model
     # RGB-only inference — disable multimodal language to avoid loading CLIP
