@@ -2,6 +2,7 @@ import torch
 import torch.utils.data.dataloader
 import importlib
 import collections
+
 # from torch._six import string_classes
 string_classes = str
 int_classes = intint_classes = int
@@ -9,11 +10,11 @@ from lib.utils import TensorDict, TensorList
 
 
 def _check_use_shared_memory():
-    if hasattr(torch.utils.data.dataloader, '_use_shared_memory'):
-        return getattr(torch.utils.data.dataloader, '_use_shared_memory')
-    collate_lib = importlib.import_module('torch.utils.data._utils.collate')
-    if hasattr(collate_lib, '_use_shared_memory'):
-        return getattr(collate_lib, '_use_shared_memory')
+    if hasattr(torch.utils.data.dataloader, "_use_shared_memory"):
+        return getattr(torch.utils.data.dataloader, "_use_shared_memory")
+    collate_lib = importlib.import_module("torch.utils.data._utils.collate")
+    if hasattr(collate_lib, "_use_shared_memory"):
+        return getattr(collate_lib, "_use_shared_memory")
     return torch.utils.data.get_worker_info() is not None
 
 
@@ -34,18 +35,26 @@ def ltr_collate(batch):
         # if batch[0].dim() < 4:
         #     return torch.stack(batch, 0, out=out)
         # return torch.cat(batch, 0, out=out)
-    elif elem_type.__module__ == 'numpy' and elem_type.__name__ != 'str_' \
-            and elem_type.__name__ != 'string_':
+    elif (
+        elem_type.__module__ == "numpy"
+        and elem_type.__name__ != "str_"
+        and elem_type.__name__ != "string_"
+    ):
         elem = batch[0]
-        if elem_type.__name__ == 'ndarray':
+        if elem_type.__name__ == "ndarray":
             # array of string classes and object
-            if torch.utils.data.dataloader.re.search('[SaUO]', elem.dtype.str) is not None:
+            if (
+                torch.utils.data.dataloader.re.search("[SaUO]", elem.dtype.str)
+                is not None
+            ):
                 raise TypeError(error_msg.format(elem.dtype))
 
             return torch.stack([torch.from_numpy(b) for b in batch], 0)
         if elem.shape == ():  # scalars
-            py_type = float if elem.dtype.name.startswith('float') else int
-            return torch.utils.data.dataloader.numpy_type_map[elem.dtype.name](list(map(py_type, batch)))
+            py_type = float if elem.dtype.name.startswith("float") else int
+            return torch.utils.data.dataloader.numpy_type_map[elem.dtype.name](
+                list(map(py_type, batch))
+            )
     elif isinstance(batch[0], int_classes):
         return torch.LongTensor(batch)
     elif isinstance(batch[0], float):
@@ -53,7 +62,9 @@ def ltr_collate(batch):
     elif isinstance(batch[0], string_classes):
         return batch
     elif isinstance(batch[0], TensorDict):
-        return TensorDict({key: ltr_collate([d[key] for d in batch]) for key in batch[0]})
+        return TensorDict(
+            {key: ltr_collate([d[key] for d in batch]) for key in batch[0]}
+        )
     elif isinstance(batch[0], collections.Mapping):
         return {key: ltr_collate([d[key] for d in batch]) for key in batch[0]}
     elif isinstance(batch[0], TensorList):
@@ -88,23 +99,31 @@ def ltr_collate_stack1(batch):
             # out.shape
             # torch.Size([1769472])
         return torch.stack(batch, 1, out=out.resize_(0))
-            # out.shape
-            # torch.Size([1, 16, 3, 192, 192])
+        # out.shape
+        # torch.Size([1, 16, 3, 192, 192])
         # if batch[0].dim() < 4:
         #     return torch.stack(batch, 0, out=out)
         # return torch.cat(batch, 0, out=out)
-    elif elem_type.__module__ == 'numpy' and elem_type.__name__ != 'str_' \
-            and elem_type.__name__ != 'string_':
+    elif (
+        elem_type.__module__ == "numpy"
+        and elem_type.__name__ != "str_"
+        and elem_type.__name__ != "string_"
+    ):
         elem = batch[0]
-        if elem_type.__name__ == 'ndarray':
+        if elem_type.__name__ == "ndarray":
             # array of string classes and object
-            if torch.utils.data.dataloader.re.search('[SaUO]', elem.dtype.str) is not None:
+            if (
+                torch.utils.data.dataloader.re.search("[SaUO]", elem.dtype.str)
+                is not None
+            ):
                 raise TypeError(error_msg.format(elem.dtype))
 
             return torch.stack([torch.from_numpy(b) for b in batch], 1)
         if elem.shape == ():  # scalars
-            py_type = float if elem.dtype.name.startswith('float') else int
-            return torch.utils.data.dataloader.numpy_type_map[elem.dtype.name](list(map(py_type, batch)))
+            py_type = float if elem.dtype.name.startswith("float") else int
+            return torch.utils.data.dataloader.numpy_type_map[elem.dtype.name](
+                list(map(py_type, batch))
+            )
     elif isinstance(batch[0], int_classes):
         return torch.LongTensor(batch)
     elif isinstance(batch[0], float):
@@ -112,7 +131,9 @@ def ltr_collate_stack1(batch):
     elif isinstance(batch[0], string_classes):
         return batch
     elif isinstance(batch[0], TensorDict):
-        return TensorDict({key: ltr_collate_stack1([d[key] for d in batch]) for key in batch[0]})
+        return TensorDict(
+            {key: ltr_collate_stack1([d[key] for d in batch]) for key in batch[0]}
+        )
     elif isinstance(batch[0], collections.abc.Mapping):
         return {key: ltr_collate_stack1([d[key] for d in batch]) for key in batch[0]}
     elif isinstance(batch[0], TensorList):
@@ -179,20 +200,49 @@ class LTRLoader(torch.utils.data.dataloader.DataLoader):
 
     __initialized = False
 
-    def __init__(self, name, dataset, training=True, batch_size=1, shuffle=False, sampler=None, batch_sampler=None,
-                 num_workers=0, epoch_interval=1, collate_fn=None, stack_dim=0, pin_memory=False, drop_last=False,
-                 timeout=0, worker_init_fn=None):
+    def __init__(
+        self,
+        name,
+        dataset,
+        training=True,
+        batch_size=1,
+        shuffle=False,
+        sampler=None,
+        batch_sampler=None,
+        num_workers=0,
+        epoch_interval=1,
+        collate_fn=None,
+        stack_dim=0,
+        pin_memory=False,
+        drop_last=False,
+        timeout=0,
+        worker_init_fn=None,
+        persistent_workers=False,
+        prefetch_factor=2,
+    ):
         if collate_fn is None:
             if stack_dim == 0:
                 collate_fn = ltr_collate
             elif stack_dim == 1:
                 collate_fn = ltr_collate_stack1
             else:
-                raise ValueError('Stack dim no supported. Must be 0 or 1.')
+                raise ValueError("Stack dim no supported. Must be 0 or 1.")
 
-        super(LTRLoader, self).__init__(dataset, batch_size, shuffle, sampler, batch_sampler,
-                 num_workers, collate_fn, pin_memory, drop_last,
-                 timeout, worker_init_fn)
+        super(LTRLoader, self).__init__(
+            dataset,
+            batch_size,
+            shuffle,
+            sampler,
+            batch_sampler,
+            num_workers,
+            collate_fn,
+            pin_memory,
+            drop_last,
+            timeout,
+            worker_init_fn,
+            persistent_workers=persistent_workers,
+            prefetch_factor=prefetch_factor,
+        )
 
         self.name = name
         self.training = training
