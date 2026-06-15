@@ -479,6 +479,9 @@ def build_dataloaders(cfg, settings):
         drop_last=True,
         stack_dim=1,
         sampler=train_sampler,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=4,
     )
 
     return loader_train
@@ -527,6 +530,7 @@ def build_val_loader(cfg, settings):
         drop_last=False,
         stack_dim=1,
         sampler=None,
+        pin_memory=True,
     )
     return loader_val
 

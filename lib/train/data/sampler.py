@@ -192,8 +192,8 @@ class TrackingSampler(torch.utils.data.Dataset):
                 valid = False
 
             count_valid += 1
-            if count_valid > 200:
-                print("too large count_valid, check the sampler, current count_valid: "+str(count_valid))
+            if count_valid == 201:
+                print("[sampler] too large count_valid (>{}) for current sample — retrying...".format(200))
 
         # self.show(data, 'template', 0, 'rgb')
         # self.show(data, 'template', 0, 'dte')
