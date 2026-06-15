@@ -5,9 +5,23 @@ import os
 
 # datasets related
 from lib.train.dataset import AICDataset
-from lib.train.dataset import AerialSOTDataset, AICStyleDataset  
-from lib.train.dataset import Lasot, Got10k, MSCOCOSeq, ImagenetVID, TrackingNet, Imagenet1k, VastTrack
-from lib.train.dataset import Lasot_lmdb, Got10k_lmdb, MSCOCOSeq_lmdb, ImagenetVID_lmdb, TrackingNet_lmdb
+from lib.train.dataset import AerialSOTDataset, AICStyleDataset
+from lib.train.dataset import (
+    Lasot,
+    Got10k,
+    MSCOCOSeq,
+    ImagenetVID,
+    TrackingNet,
+    Imagenet1k,
+    VastTrack,
+)
+from lib.train.dataset import (
+    Lasot_lmdb,
+    Got10k_lmdb,
+    MSCOCOSeq_lmdb,
+    ImagenetVID_lmdb,
+    TrackingNet_lmdb,
+)
 from lib.train.dataset import VisEvent, LasHeR, DepthTrack
 from lib.train.dataset import Otb99_lang, Tnl2k, RefCOCOSeq
 from lib.train.data import sampler, opencv_loader, processing, LTRLoader
@@ -16,22 +30,32 @@ from lib.utils.misc import is_main_process
 
 # ── Shared dataset registry ──────────────────────────────────────────────────────
 import sys as _sys
+
 _REPO = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-_SCRIPTS = os.path.join(_REPO, 'scripts')
+_SCRIPTS = os.path.join(_REPO, "scripts")
 if _SCRIPTS not in _sys.path:
     _sys.path.insert(0, _SCRIPTS)
 from dataset_registry import DATASET_REGISTRY, KNOWN_DATASET_NAMES, NAMED_KEYS
 
+
 def update_settings(settings, cfg):
     settings.print_interval = cfg.TRAIN.PRINT_INTERVAL
-    settings.search_area_factor = {'template': getattr(cfg.DATA.TEMPLATE, "FACTOR", None),
-                                   'search': getattr(cfg.DATA.SEARCH, "FACTOR", None)}
-    settings.output_sz = {'template': getattr(cfg.DATA.TEMPLATE, "SIZE", 128),
-                          'search': getattr(cfg.DATA.SEARCH, "SIZE", 256)}
-    settings.center_jitter_factor = {'template': getattr(cfg.DATA.TEMPLATE, "CENTER_JITTER", None),
-                                     'search':getattr(cfg.DATA.SEARCH, "CENTER_JITTER", None)}
-    settings.scale_jitter_factor = {'template': getattr(cfg.DATA.TEMPLATE, "SCALE_JITTER", None),
-                                    'search': getattr(cfg.DATA.SEARCH, "SCALE_JITTER", None)}
+    settings.search_area_factor = {
+        "template": getattr(cfg.DATA.TEMPLATE, "FACTOR", None),
+        "search": getattr(cfg.DATA.SEARCH, "FACTOR", None),
+    }
+    settings.output_sz = {
+        "template": getattr(cfg.DATA.TEMPLATE, "SIZE", 128),
+        "search": getattr(cfg.DATA.SEARCH, "SIZE", 256),
+    }
+    settings.center_jitter_factor = {
+        "template": getattr(cfg.DATA.TEMPLATE, "CENTER_JITTER", None),
+        "search": getattr(cfg.DATA.SEARCH, "CENTER_JITTER", None),
+    }
+    settings.scale_jitter_factor = {
+        "template": getattr(cfg.DATA.TEMPLATE, "SCALE_JITTER", None),
+        "search": getattr(cfg.DATA.SEARCH, "SCALE_JITTER", None),
+    }
     settings.grad_clip_norm = cfg.TRAIN.GRAD_CLIP_NORM
     settings.print_stats = None
     settings.batchsize = cfg.TRAIN.BATCH_SIZE
@@ -50,184 +74,324 @@ def names2datasets(name_list: list, settings, image_loader):
     assert isinstance(name_list, list)
     datasets = []
     for name in name_list:
-        assert name in ["LASOT", "GOT10K_vottrain", "GOT10K_votval", "GOT10K_train_full",
-                        "COCO17", "VID", "TRACKINGNET", "IMAGENET1K",
-                        "DepthTrack_train", "DepthTrack_val", "LasHeR_all", "LasHeR_train", "LasHeR_val", "VisEvent",
-                        "REFCOCOG", "TNL2K_train", "OTB99_train", "VASTTRACK",
-                        "AERIAL_SOT_VAL"] + KNOWN_DATASET_NAMES
+        assert (
+            name
+            in [
+                "LASOT",
+                "GOT10K_vottrain",
+                "GOT10K_votval",
+                "GOT10K_train_full",
+                "COCO17",
+                "VID",
+                "TRACKINGNET",
+                "IMAGENET1K",
+                "DepthTrack_train",
+                "DepthTrack_val",
+                "LasHeR_all",
+                "LasHeR_train",
+                "LasHeR_val",
+                "VisEvent",
+                "REFCOCOG",
+                "TNL2K_train",
+                "OTB99_train",
+                "VASTTRACK",
+                "AERIAL_SOT_VAL",
+            ]
+            + KNOWN_DATASET_NAMES
+        )
 
         # Registry-based datasets (all use AerialSOTDataset with env path lookup)
         if name in NAMED_KEYS:
             attr = NAMED_KEYS[name]
-            datasets.append(AerialSOTDataset(root=getattr(settings.env, attr), name=name, image_loader=image_loader))
+            datasets.append(
+                AerialSOTDataset(
+                    root=getattr(settings.env, attr),
+                    name=name,
+                    image_loader=image_loader,
+                )
+            )
             continue
 
         if name == "AERIAL_SOT_VAL":
-            datasets.append(AerialSOTDataset(root=settings.env.aerial_sot_val_path, name='AERIAL_SOT_VAL', image_loader=image_loader))
+            datasets.append(
+                AerialSOTDataset(
+                    root=settings.env.aerial_sot_val_path,
+                    name="AERIAL_SOT_VAL",
+                    image_loader=image_loader,
+                )
+            )
 
         if name == "LASOT":
             if settings.use_lmdb:
                 print("Building lasot dataset from lmdb")
-                datasets.append(Lasot_lmdb(settings.env.lasot_lmdb_dir, split='train', image_loader=image_loader,
-                                           multi_modal_vision=settings.multi_modal_vision,
-                                           multi_modal_language=settings.multi_modal_language,
-                                           use_nlp=settings.use_nlp['LASOT']))
+                datasets.append(
+                    Lasot_lmdb(
+                        settings.env.lasot_lmdb_dir,
+                        split="train",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["LASOT"],
+                    )
+                )
             else:
-                datasets.append(Lasot(settings.env.lasot_dir, split='train', image_loader=image_loader,
-                                      multi_modal_vision=settings.multi_modal_vision,
-                                      multi_modal_language=settings.multi_modal_language,
-                                      use_nlp=settings.use_nlp['LASOT']))
+                datasets.append(
+                    Lasot(
+                        settings.env.lasot_dir,
+                        split="train",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["LASOT"],
+                    )
+                )
         if name == "VASTTRACK":
-            datasets.append(VastTrack(settings.env.vasttrack_dir, split='train', image_loader=image_loader,
-                                      multi_modal_vision=settings.multi_modal_vision,
-                                      multi_modal_language=settings.multi_modal_language,
-                                      use_nlp=settings.use_nlp['VASTTRACK']))
+            datasets.append(
+                VastTrack(
+                    settings.env.vasttrack_dir,
+                    split="train",
+                    image_loader=image_loader,
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["VASTTRACK"],
+                )
+            )
         if name == "GOT10K_vottrain":
             if settings.use_lmdb:
                 print("Building got10k from lmdb")
-                datasets.append(Got10k_lmdb(settings.env.got10k_lmdb_dir, split='vottrain', image_loader=image_loader,
-                                            multi_modal_vision=settings.multi_modal_vision,
-                                            multi_modal_language=settings.multi_modal_language,
-                                            use_nlp=settings.use_nlp['GOT10K']
-                                            ))
+                datasets.append(
+                    Got10k_lmdb(
+                        settings.env.got10k_lmdb_dir,
+                        split="vottrain",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
             else:
-                datasets.append(Got10k(settings.env.got10k_dir, split='vottrain', image_loader=image_loader,
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['GOT10K']
-                                       ))
+                datasets.append(
+                    Got10k(
+                        settings.env.got10k_dir,
+                        split="vottrain",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
         if name == "GOT10K_train_full":
             if settings.use_lmdb:
                 print("Building got10k_train_full from lmdb")
-                datasets.append(Got10k_lmdb(settings.env.got10k_lmdb_dir, split='train_full', image_loader=image_loader,
-                                            multi_modal_vision=settings.multi_modal_vision,
-                                            multi_modal_language=settings.multi_modal_language,
-                                            use_nlp=settings.use_nlp['GOT10K']
-                                            ))
+                datasets.append(
+                    Got10k_lmdb(
+                        settings.env.got10k_lmdb_dir,
+                        split="train_full",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
             else:
-                datasets.append(Got10k(settings.env.got10k_dir, split='train_full', image_loader=image_loader,
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['GOT10K']
-                                       ))
+                datasets.append(
+                    Got10k(
+                        settings.env.got10k_dir,
+                        split="train_full",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
         if name == "GOT10K_votval":
             if settings.use_lmdb:
                 print("Building got10k from lmdb")
-                datasets.append(Got10k_lmdb(settings.env.got10k_lmdb_dir, split='votval', image_loader=image_loader,
-                                            multi_modal_vision=settings.multi_modal_vision,
-                                            multi_modal_language=settings.multi_modal_language,
-                                            use_nlp=settings.use_nlp['GOT10K']
-                                            ))
+                datasets.append(
+                    Got10k_lmdb(
+                        settings.env.got10k_lmdb_dir,
+                        split="votval",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
             else:
-                datasets.append(Got10k(settings.env.got10k_dir, split='votval', image_loader=image_loader,
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['GOT10K']
-                                       ))
+                datasets.append(
+                    Got10k(
+                        settings.env.got10k_dir,
+                        split="votval",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["GOT10K"],
+                    )
+                )
         if name == "COCO17":
             if settings.use_lmdb:
                 print("Building COCO2017 from lmdb")
-                datasets.append(MSCOCOSeq_lmdb(settings.env.coco_lmdb_dir, version="2017", image_loader=image_loader,
-                                               multi_modal_vision=settings.multi_modal_vision,
-                                               multi_modal_language=settings.multi_modal_language,
-                                               use_nlp=settings.use_nlp['COCO']
-                                               ))
+                datasets.append(
+                    MSCOCOSeq_lmdb(
+                        settings.env.coco_lmdb_dir,
+                        version="2017",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["COCO"],
+                    )
+                )
             else:
-                datasets.append(MSCOCOSeq(settings.env.coco_dir, version="2017", image_loader=image_loader,
-                                          multi_modal_vision=settings.multi_modal_vision,
-                                          multi_modal_language=settings.multi_modal_language,
-                                          use_nlp=settings.use_nlp['COCO']
-                                          ))
+                datasets.append(
+                    MSCOCOSeq(
+                        settings.env.coco_dir,
+                        version="2017",
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["COCO"],
+                    )
+                )
         if name == "VID":
             if settings.use_lmdb:
                 print("Building VID from lmdb")
-                datasets.append(ImagenetVID_lmdb(settings.env.imagenet_lmdb_dir, image_loader=image_loader))
+                datasets.append(
+                    ImagenetVID_lmdb(
+                        settings.env.imagenet_lmdb_dir, image_loader=image_loader
+                    )
+                )
             else:
-                datasets.append(ImagenetVID(settings.env.imagenet_dir, image_loader=image_loader))
+                datasets.append(
+                    ImagenetVID(settings.env.imagenet_dir, image_loader=image_loader)
+                )
         if name == "TRACKINGNET":
             if settings.use_lmdb:
                 print("Building TrackingNet from lmdb")
-                datasets.append(TrackingNet_lmdb(settings.env.trackingnet_lmdb_dir, image_loader=image_loader,
-                                                 multi_modal_vision=settings.multi_modal_vision,
-                                                 multi_modal_language=settings.multi_modal_language,
-                                                 use_nlp=settings.use_nlp['TRACKINGNET']
-                                                 ))
+                datasets.append(
+                    TrackingNet_lmdb(
+                        settings.env.trackingnet_lmdb_dir,
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["TRACKINGNET"],
+                    )
+                )
             else:
                 # raise ValueError("NOW WE CAN ONLY USE TRACKINGNET FROM LMDB")
-                datasets.append(TrackingNet(settings.env.trackingnet_dir, image_loader=image_loader,
-                                            multi_modal_vision=settings.multi_modal_vision,
-                                            multi_modal_language=settings.multi_modal_language,
-                                            use_nlp=settings.use_nlp['TRACKINGNET']
-                                            ))
+                datasets.append(
+                    TrackingNet(
+                        settings.env.trackingnet_dir,
+                        image_loader=image_loader,
+                        multi_modal_vision=settings.multi_modal_vision,
+                        multi_modal_language=settings.multi_modal_language,
+                        use_nlp=settings.use_nlp["TRACKINGNET"],
+                    )
+                )
         if name == "IMAGENET1K":
-            datasets.append(Imagenet1k(settings.env.imagenet1k_dir, image_loader=image_loader))
+            datasets.append(
+                Imagenet1k(settings.env.imagenet1k_dir, image_loader=image_loader)
+            )
         if name == "DepthTrack_train":
-            datasets.append(DepthTrack(settings.env.depthtrack_dir,
-                                       dtype='color' if not settings.multi_modal_vision else 'rgbcolormap',
-                                       split='train',
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['DEPTHTRACK']
-                                       ))
+            datasets.append(
+                DepthTrack(
+                    settings.env.depthtrack_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbcolormap",
+                    split="train",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["DEPTHTRACK"],
+                )
+            )
         if name == "DepthTrack_val":
-            datasets.append(DepthTrack(settings.env.depthtrack_dir,
-                                       dtype='color' if not settings.multi_modal_vision else 'rgbcolormap',
-                                       split='val',
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['DEPTHTRACK']
-                                       ))
+            datasets.append(
+                DepthTrack(
+                    settings.env.depthtrack_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbcolormap",
+                    split="val",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["DEPTHTRACK"],
+                )
+            )
         if name == "LasHeR_all":
-            datasets.append(LasHeR(settings.env.lasher_dir,
-                                   dtype='color' if not settings.multi_modal_vision else 'rgbrgb',
-                                   split='all',
-                                   multi_modal_vision=settings.multi_modal_vision,
-                                   multi_modal_language=settings.multi_modal_language,
-                                   use_nlp=settings.use_nlp['LASHER']
-                                   ))
+            datasets.append(
+                LasHeR(
+                    settings.env.lasher_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbrgb",
+                    split="all",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["LASHER"],
+                )
+            )
         if name == "LasHeR_train":
-            datasets.append(LasHeR(settings.env.lasher_dir,
-                                   dtype='color' if not settings.multi_modal_vision else 'rgbrgb',
-                                   split='train',
-                                   multi_modal_vision=settings.multi_modal_vision,
-                                   multi_modal_language=settings.multi_modal_language,
-                                   use_nlp=settings.use_nlp['LASHER']
-                                   ))
+            datasets.append(
+                LasHeR(
+                    settings.env.lasher_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbrgb",
+                    split="train",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["LASHER"],
+                )
+            )
         if name == "LasHeR_val":
-            datasets.append(LasHeR(settings.env.lasher_dir,
-                                   dtype='color' if not settings.multi_modal_vision else 'rgbrgb',
-                                   split='val',
-                                   multi_modal_vision=settings.multi_modal_vision,
-                                   multi_modal_language=settings.multi_modal_language,
-                                   use_nlp=settings.use_nlp['LASHER']
-                                   ))
+            datasets.append(
+                LasHeR(
+                    settings.env.lasher_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbrgb",
+                    split="val",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["LASHER"],
+                )
+            )
         if name == "VisEvent":
-            datasets.append(VisEvent(settings.env.visevent_dir,
-                                     dtype='color' if not settings.multi_modal_vision else 'rgbrgb',
-                                     split='train',
-                                     multi_modal_vision=settings.multi_modal_vision,
-                                     multi_modal_language=settings.multi_modal_language,
-                                     use_nlp=settings.use_nlp['VISEVENT']
-                                     ))
+            datasets.append(
+                VisEvent(
+                    settings.env.visevent_dir,
+                    dtype="color" if not settings.multi_modal_vision else "rgbrgb",
+                    split="train",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["VISEVENT"],
+                )
+            )
         if name == "REFCOCOG":
-            datasets.append(RefCOCOSeq(settings.env.refcoco_dir, split="train", image_loader=image_loader,
-                                       name="refcocog", splitBy="google",
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['REFCOCOG']
-                                       ))
+            datasets.append(
+                RefCOCOSeq(
+                    settings.env.refcoco_dir,
+                    split="train",
+                    image_loader=image_loader,
+                    name="refcocog",
+                    splitBy="google",
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["REFCOCOG"],
+                )
+            )
         if name == "TNL2K_train":
-            datasets.append(Tnl2k(settings.env.tnl2k_dir, split=None, image_loader=image_loader,
-                                  multi_modal_vision=settings.multi_modal_vision,
-                                  multi_modal_language=settings.multi_modal_language,
-                                  use_nlp=settings.use_nlp['TNL2K']
-                                  ))
+            datasets.append(
+                Tnl2k(
+                    settings.env.tnl2k_dir,
+                    split=None,
+                    image_loader=image_loader,
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["TNL2K"],
+                )
+            )
         elif name == "OTB99_train":
-            datasets.append(Otb99_lang(settings.env.otb99_dir, split='train', image_loader=image_loader,
-                                       multi_modal_vision=settings.multi_modal_vision,
-                                       multi_modal_language=settings.multi_modal_language,
-                                       use_nlp=settings.use_nlp['OTB99_LANG']
-                                       ))
+            datasets.append(
+                Otb99_lang(
+                    settings.env.otb99_dir,
+                    split="train",
+                    image_loader=image_loader,
+                    multi_modal_vision=settings.multi_modal_vision,
+                    multi_modal_language=settings.multi_modal_language,
+                    use_nlp=settings.use_nlp["OTB99_LANG"],
+                )
+            )
 
     return datasets
 
@@ -236,52 +400,100 @@ def build_dataloaders(cfg, settings):
     settings.num_template = getattr(cfg.DATA.TEMPLATE, "NUMBER", 1)
     settings.num_search = getattr(cfg.DATA.SEARCH, "NUMBER", 1)
     # Data transform
-    transform_joint = tfm.Transform(tfm.ToGrayscale(probability=0.05),
-                                    tfm.RandomHorizontalFlip(probability=0.5))
+    transform_joint = tfm.Transform(
+        tfm.ToGrayscale(probability=0.05), tfm.RandomHorizontalFlip(probability=0.5)
+    )
 
-    transform_train = tfm.Transform(tfm.ToTensorAndJitter(0.2),
-                                    tfm.RandomHorizontalFlip_Norm(probability=0.5),
-                                    tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
+    # Build augmentation list — all augmentations are config-togglable
+    _train_augs = [
+        tfm.ToTensorAndJitter(0.2),
+        tfm.RandomHorizontalFlip_Norm(probability=0.5),
+    ]
+    if cfg.DATA.COLOR_JITTER.ENABLED:
+        _train_augs.append(
+            tfm.ColorJitter(
+                brightness=cfg.DATA.COLOR_JITTER.BRIGHTNESS,
+                contrast=cfg.DATA.COLOR_JITTER.CONTRAST,
+            )
+        )
+    if cfg.DATA.GAUSSIAN_BLUR.ENABLED:
+        _train_augs.append(
+            tfm.GaussianBlur(
+                probability=cfg.DATA.GAUSSIAN_BLUR.PROBABILITY,
+                max_sigma=cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA,
+            )
+        )
+    if cfg.DATA.RANDOM_ERASING.ENABLED:
+        _train_augs.append(
+            tfm.RandomErasing(
+                probability=cfg.DATA.RANDOM_ERASING.PROBABILITY,
+                max_erase_area=cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA,
+            )
+        )
+    _train_augs.append(tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
+    transform_train = tfm.Transform(*_train_augs)
 
     # The tracking pairs processing module
     output_sz = settings.output_sz
     search_area_factor = settings.search_area_factor
 
-    data_processing_train = processing.SeqTrackProcessing(search_area_factor=search_area_factor,
-                                                          output_sz=output_sz,
-                                                          center_jitter_factor=settings.center_jitter_factor,
-                                                          scale_jitter_factor=settings.scale_jitter_factor,
-                                                          mode='sequence',
-                                                          transform=transform_train,
-                                                          joint_transform=transform_joint,
-                                                          multi_modal_language=settings.multi_modal_language,
-                                                          settings=settings)
+    data_processing_train = processing.SeqTrackProcessing(
+        search_area_factor=search_area_factor,
+        output_sz=output_sz,
+        center_jitter_factor=settings.center_jitter_factor,
+        scale_jitter_factor=settings.scale_jitter_factor,
+        mode="sequence",
+        transform=transform_train,
+        joint_transform=transform_joint,
+        multi_modal_language=settings.multi_modal_language,
+        settings=settings,
+    )
 
     # Train sampler and loader
     sampler_mode = getattr(cfg.DATA, "SAMPLER_MODE", "causal")
     # print("sampler_mode", sampler_mode)
-    dataset_train = sampler.TrackingSampler(datasets=names2datasets(cfg.DATA.TRAIN.DATASETS_NAME, settings, opencv_loader),
-                                            p_datasets=cfg.DATA.TRAIN.DATASETS_RATIO,
-                                            samples_per_epoch=cfg.DATA.TRAIN.SAMPLE_PER_EPOCH,
-                                            max_gap=cfg.DATA.MAX_SAMPLE_INTERVAL, num_search_frames=settings.num_search,
-                                            num_template_frames=settings.num_template, processing=data_processing_train,
-                                            frame_sample_mode=sampler_mode,
-                                            multi_modal_language=settings.multi_modal_language
-                                            )
+    dataset_train = sampler.TrackingSampler(
+        datasets=names2datasets(cfg.DATA.TRAIN.DATASETS_NAME, settings, opencv_loader),
+        p_datasets=cfg.DATA.TRAIN.DATASETS_RATIO,
+        samples_per_epoch=cfg.DATA.TRAIN.SAMPLE_PER_EPOCH,
+        max_gap=cfg.DATA.MAX_SAMPLE_INTERVAL,
+        num_search_frames=settings.num_search,
+        num_template_frames=settings.num_template,
+        processing=data_processing_train,
+        frame_sample_mode=sampler_mode,
+        multi_modal_language=settings.multi_modal_language,
+    )
 
-    train_sampler = DistributedSampler(dataset_train) if settings.local_rank != -1 else None
+    train_sampler = (
+        DistributedSampler(dataset_train) if settings.local_rank != -1 else None
+    )
     shuffle = False if settings.local_rank != -1 else True
 
-    loader_train = LTRLoader('train', dataset_train, training=True, batch_size=cfg.TRAIN.BATCH_SIZE, shuffle=shuffle,
-                             num_workers=cfg.TRAIN.NUM_WORKER, drop_last=True, stack_dim=1, sampler=train_sampler)
+    loader_train = LTRLoader(
+        "train",
+        dataset_train,
+        training=True,
+        batch_size=cfg.TRAIN.BATCH_SIZE,
+        shuffle=shuffle,
+        num_workers=cfg.TRAIN.NUM_WORKER,
+        drop_last=True,
+        stack_dim=1,
+        sampler=train_sampler,
+        pin_memory=True,
+        persistent_workers=True,
+        prefetch_factor=4,
+    )
 
     return loader_train
 
+
 def build_val_loader(cfg, settings):
-    transform_joint = tfm.Transform(tfm.ToGrayscale(probability=0.05))  # no flip for val
+    transform_joint = tfm.Transform(
+        tfm.ToGrayscale(probability=0.05)
+    )  # no flip for val
     transform_val = tfm.Transform(
-        tfm.ToTensorAndJitter(0.0),                                       # no jitter for val
-        tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD)
+        tfm.ToTensorAndJitter(0.0),  # no jitter for val
+        tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD),
     )
 
     output_sz = settings.output_sz
@@ -290,13 +502,13 @@ def build_val_loader(cfg, settings):
     data_processing_val = processing.SeqTrackProcessing(
         search_area_factor=search_area_factor,
         output_sz=output_sz,
-        center_jitter_factor={'template': 0, 'search': 0},
-        scale_jitter_factor={'template': 0, 'search': 0},
-        mode='sequence',
+        center_jitter_factor={"template": 0, "search": 0},
+        scale_jitter_factor={"template": 0, "search": 0},
+        mode="sequence",
         transform=transform_val,
         joint_transform=transform_joint,
         multi_modal_language=settings.multi_modal_language,
-        settings=settings
+        settings=settings,
     )
 
     from lib.train.dataset.exhaustive_val_dataset import ExhaustiveValDataset
@@ -308,102 +520,234 @@ def build_val_loader(cfg, settings):
     )
 
     # val is always single-GPU, no shuffle
-    loader_val = LTRLoader('val', dataset_val, training=False, batch_size=cfg.TRAIN.BATCH_SIZE,
-                           shuffle=False, num_workers=cfg.TRAIN.NUM_WORKER,
-                           drop_last=False, stack_dim=1, sampler=None)
+    loader_val = LTRLoader(
+        "val",
+        dataset_val,
+        training=False,
+        batch_size=cfg.TRAIN.BATCH_SIZE,
+        shuffle=False,
+        num_workers=cfg.TRAIN.NUM_WORKER,
+        drop_last=False,
+        stack_dim=1,
+        sampler=None,
+        pin_memory=True,
+    )
     return loader_val
 
 
-def get_optimizer_scheduler(net, cfg,settings):
+def get_optimizer_scheduler(net, cfg, settings):
     train_type = getattr(cfg.TRAIN, "TYPE", None)
     if settings.script_name in ["seqlight"]:
         if cfg.MODEL.ENCODER.MOE:
             if cfg.MODEL.ENCODER.MOE_TYPE == "soft_moe":
                 param_dicts = [
-                    {"params": [p for n, p in net.named_parameters() if
-                                (("interface" in n) or ("task_decoder" in n)) and p.requires_grad]},
                     {
-                        "params": [p for n, p in net.named_parameters() if
-                                   ("mlp_l" in n or "mlp_d" in n or "mlp_t" in n or "mlp_e" in n
-                                    or "norm2_l" in n or "norm2_d" in n or "norm2_t" in n or "norm2_e" in n or ".blocks.8." in n
-                                    or ".blocks.9." in n) and p.requires_grad],
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (("interface" in n) or ("task_decoder" in n))
+                            and p.requires_grad
+                        ]
+                    },
+                    {
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                "mlp_l" in n
+                                or "mlp_d" in n
+                                or "mlp_t" in n
+                                or "mlp_e" in n
+                                or "norm2_l" in n
+                                or "norm2_d" in n
+                                or "norm2_t" in n
+                                or "norm2_e" in n
+                                or ".blocks.8." in n
+                                or ".blocks.9." in n
+                            )
+                            and p.requires_grad
+                        ],
                         "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                     },
                 ]
                 for n, p in net.named_parameters():
-                    if (("interface" not in n) and ("task_decoder" not in n) and (".blocks.8." not in n)
-                            and ("mlp_l" not in n) and ("mlp_d" not in n)
-                            and ("mlp_t" not in n) and ("mlp_e" not in n)
-                            and ("norm2_l" not in n) and ("norm2_d" not in n)
-                            and ("norm2_t" not in n) and ("norm2_e" not in n) and (".blocks.9." not in n)
+                    if (
+                        ("interface" not in n)
+                        and ("task_decoder" not in n)
+                        and (".blocks.8." not in n)
+                        and ("mlp_l" not in n)
+                        and ("mlp_d" not in n)
+                        and ("mlp_t" not in n)
+                        and ("mlp_e" not in n)
+                        and ("norm2_l" not in n)
+                        and ("norm2_d" not in n)
+                        and ("norm2_t" not in n)
+                        and ("norm2_e" not in n)
+                        and (".blocks.9." not in n)
                     ):
                         p.requires_grad = False
             else:
                 param_dicts = [
-                    {"params": [p for n, p in net.named_parameters() if
-                                (("interface" in n) or ("task_decoder" in n) or ("to_slot_embeds" in n)) and p.requires_grad]},
                     {
-                        "params": [p for n, p in net.named_parameters() if
-                                   ("mlp_l" in n or "mlp_d" in n or "mlp_t" in n or "mlp_e" in n
-                                    or "norm2_l" in n or "norm2_d" in n or "norm2_t" in n or "norm2_e" in n or "experts" in n) and p.requires_grad],
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                ("interface" in n)
+                                or ("task_decoder" in n)
+                                or ("to_slot_embeds" in n)
+                            )
+                            and p.requires_grad
+                        ]
+                    },
+                    {
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                "mlp_l" in n
+                                or "mlp_d" in n
+                                or "mlp_t" in n
+                                or "mlp_e" in n
+                                or "norm2_l" in n
+                                or "norm2_d" in n
+                                or "norm2_t" in n
+                                or "norm2_e" in n
+                                or "experts" in n
+                            )
+                            and p.requires_grad
+                        ],
                         "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                     },
                 ]
                 for n, p in net.named_parameters():
-                    if (("interface" not in n) and ("task_decoder" not in n) and ("to_slot_embeds" not in n)
-                            and ("mlp_l" not in n) and ("mlp_d" not in n)
-                            and ("mlp_t" not in n) and ("mlp_e" not in n)
-                            and ("norm2_l" not in n) and ("norm2_d" not in n)
-                            and ("norm2_t" not in n) and ("norm2_e" not in n) and ("experts" not in n)
+                    if (
+                        ("interface" not in n)
+                        and ("task_decoder" not in n)
+                        and ("to_slot_embeds" not in n)
+                        and ("mlp_l" not in n)
+                        and ("mlp_d" not in n)
+                        and ("mlp_t" not in n)
+                        and ("mlp_e" not in n)
+                        and ("norm2_l" not in n)
+                        and ("norm2_d" not in n)
+                        and ("norm2_t" not in n)
+                        and ("norm2_e" not in n)
+                        and ("experts" not in n)
                     ):
                         p.requires_grad = False
 
         else:
             if cfg.MODEL.ENCODER.MOE_TYPE == "cross":
                 param_dicts = [
-                    {"params": [p for n, p in net.named_parameters() if
-                                (("blocks_interface" in n) or ("task_decoder" in n) or ("interface_norms" in n)or ("interface_text_proj" in n)) and p.requires_grad]},
                     {
-                        "params": [p for n, p in net.named_parameters() if
-                                   ("patch_embed" in n or ".blocks.0." in n or ".blocks.1." in n or ".blocks.2." in n
-                                    or ".blocks.3." in n or "interface_patch_block" in n) and p.requires_grad],
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                ("blocks_interface" in n)
+                                or ("task_decoder" in n)
+                                or ("interface_norms" in n)
+                                or ("interface_text_proj" in n)
+                            )
+                            and p.requires_grad
+                        ]
+                    },
+                    {
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                "patch_embed" in n
+                                or ".blocks.0." in n
+                                or ".blocks.1." in n
+                                or ".blocks.2." in n
+                                or ".blocks.3." in n
+                                or "interface_patch_block" in n
+                            )
+                            and p.requires_grad
+                        ],
                         "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                     },
                 ]
                 for n, p in net.named_parameters():
-                    if (("interface" not in n) and ("task_decoder" not in n)
-                            and ("patch_embed" not in n) and (".blocks.0." not in n)
-                            and (".blocks.1." not in n) and (".blocks.2." not in n)
-                            and (".blocks.3." not in n)):
+                    if (
+                        ("interface" not in n)
+                        and ("task_decoder" not in n)
+                        and ("patch_embed" not in n)
+                        and (".blocks.0." not in n)
+                        and (".blocks.1." not in n)
+                        and (".blocks.2." not in n)
+                        and (".blocks.3." not in n)
+                    ):
                         p.requires_grad = False
             elif cfg.MODEL.ENCODER.MOE_TYPE == "mod":
                 param_dicts = [
-                    {"params": [p for n, p in net.named_parameters() if
-                                (("blocks_interface" in n) or ("task_decoder" in n) or ("interface_norms" in n)or ("interface_text_proj" in n) or ("router" in n)) and p.requires_grad]},
                     {
-                        "params": [p for n, p in net.named_parameters() if
-                                   ("text_encoder" not in n ) and ('blocks_interface' not in n) and ("task_decoder" not in n) and ("interface_norms" not in n)and
-                                   ("interface_text_proj" not in n) and ("router" not in n)  and p.requires_grad],
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                ("blocks_interface" in n)
+                                or ("task_decoder" in n)
+                                or ("interface_norms" in n)
+                                or ("interface_text_proj" in n)
+                                or ("router" in n)
+                            )
+                            and p.requires_grad
+                        ]
+                    },
+                    {
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if ("text_encoder" not in n)
+                            and ("blocks_interface" not in n)
+                            and ("task_decoder" not in n)
+                            and ("interface_norms" not in n)
+                            and ("interface_text_proj" not in n)
+                            and ("router" not in n)
+                            and p.requires_grad
+                        ],
                         "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                     },
                 ]
                 for n, p in net.named_parameters():
-                    if ("text_encoder" in n):
+                    if "text_encoder" in n:
                         p.requires_grad = False
 
-
             else:
-
                 param_dicts = [
-                    {"params": [p for n, p in net.named_parameters() if (("interface" in n) or  ("task_decoder" in n) or  ("router" in n))and p.requires_grad]},
+                    {
+                        "params": [
+                            p
+                            for n, p in net.named_parameters()
+                            if (
+                                ("interface" in n)
+                                or ("task_decoder" in n)
+                                or ("router" in n)
+                            )
+                            and p.requires_grad
+                        ]
+                    },
                 ]
                 for n, p in net.named_parameters():
-                    if (("interface" not in n) and ("task_decoder" not in n) and ("router" not in n)):
+                    if (
+                        ("interface" not in n)
+                        and ("task_decoder" not in n)
+                        and ("router" not in n)
+                    ):
                         p.requires_grad = False
     else:
         if train_type == "peft":
             param_dicts = [
-                {"params": [p for n, p in net.named_parameters() if "prompt" in n and p.requires_grad]},
+                {
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "prompt" in n and p.requires_grad
+                    ]
+                },
             ]
             for n, p in net.named_parameters():
                 if "prompt" not in n:
@@ -411,18 +755,38 @@ def get_optimizer_scheduler(net, cfg,settings):
 
         elif train_type == "fft":
             param_dicts = [
-                {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
                 {
-                    "params": [p for n, p in net.named_parameters() if "prompt" in n and p.requires_grad],
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "prompt" not in n and p.requires_grad
+                    ]
+                },
+                {
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "prompt" in n and p.requires_grad
+                    ],
                     "lr": cfg.TRAIN.LR / cfg.TRAIN.ENCODER_MULTIPLIER,
                 },
             ]
 
         elif train_type == "text_frozen":
             param_dicts = [
-                {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
                 {
-                    "params": [p for n, p in net.named_parameters() if "encoder" in n and "clip" not in n and p.requires_grad],
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "encoder" not in n and p.requires_grad
+                    ]
+                },
+                {
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "encoder" in n and "clip" not in n and p.requires_grad
+                    ],
                     "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                 },
             ]
@@ -431,33 +795,55 @@ def get_optimizer_scheduler(net, cfg,settings):
                     p.requires_grad = False
         else:
             param_dicts = [
-                {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
                 {
-                    "params": [p for n, p in net.named_parameters() if "encoder" in n and p.requires_grad],
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "encoder" not in n and p.requires_grad
+                    ]
+                },
+                {
+                    "params": [
+                        p
+                        for n, p in net.named_parameters()
+                        if "encoder" in n and p.requires_grad
+                    ],
                     "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
                 },
             ]
 
     if cfg.TRAIN.OPTIMIZER == "ADAMW":
-        optimizer = torch.optim.AdamW(param_dicts, lr=cfg.TRAIN.LR,
-                                      weight_decay=cfg.TRAIN.WEIGHT_DECAY)
+        optimizer = torch.optim.AdamW(
+            param_dicts, lr=cfg.TRAIN.LR, weight_decay=cfg.TRAIN.WEIGHT_DECAY
+        )
     else:
         raise ValueError("Unsupported Optimizer")
-    if cfg.TRAIN.SCHEDULER.TYPE == 'step':
-        lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, cfg.TRAIN.LR_DROP_EPOCH)
+    if cfg.TRAIN.SCHEDULER.TYPE == "step":
+        lr_scheduler = torch.optim.lr_scheduler.StepLR(
+            optimizer, cfg.TRAIN.LR_DROP_EPOCH
+        )
     elif cfg.TRAIN.SCHEDULER.TYPE == "Mstep":
-        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer,
-                                                            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
-                                                            gamma=cfg.TRAIN.SCHEDULER.GAMMA)
+        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
+            optimizer,
+            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
+            gamma=cfg.TRAIN.SCHEDULER.GAMMA,
+        )
     else:
         raise ValueError("Unsupported scheduler")
     return optimizer, lr_scheduler
 
-def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
+
+def get_optimizer_scheduler_adapt(net, adaptive_net, cfg, settings):
     train_type = getattr(cfg.TRAIN, "TYPE", None)
     if train_type == "peft":
         param_dicts = [
-            {"params": [p for n, p in net.named_parameters() if "prompt" in n and p.requires_grad]},
+            {
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "prompt" in n and p.requires_grad
+                ]
+            },
         ]
         for n, p in net.named_parameters():
             if "prompt" not in n:
@@ -465,18 +851,38 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
 
     elif train_type == "fft":
         param_dicts = [
-            {"params": [p for n, p in net.named_parameters() if "prompt" not in n and p.requires_grad]},
             {
-                "params": [p for n, p in net.named_parameters() if "prompt" in n and p.requires_grad],
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "prompt" not in n and p.requires_grad
+                ]
+            },
+            {
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "prompt" in n and p.requires_grad
+                ],
                 "lr": cfg.TRAIN.LR / cfg.TRAIN.ENCODER_MULTIPLIER,
             },
         ]
 
     elif train_type == "text_frozen":
         param_dicts = [
-            {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
             {
-                "params": [p for n, p in net.named_parameters() if "encoder" in n and "clip" not in n and p.requires_grad],
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "encoder" not in n and p.requires_grad
+                ]
+            },
+            {
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "encoder" in n and "clip" not in n and p.requires_grad
+                ],
                 "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
             },
         ]
@@ -485,17 +891,26 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
                 p.requires_grad = False
     else:
         param_dicts = [
-            {"params": [p for n, p in net.named_parameters() if "encoder" not in n and p.requires_grad]},
             {
-                "params": [p for n, p in net.named_parameters() if "encoder" in n and p.requires_grad],
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "encoder" not in n and p.requires_grad
+                ]
+            },
+            {
+                "params": [
+                    p
+                    for n, p in net.named_parameters()
+                    if "encoder" in n and p.requires_grad
+                ],
                 "lr": cfg.TRAIN.LR * cfg.TRAIN.ENCODER_MULTIPLIER,
             },
         ]
 
-    #adaptive_net
+    # adaptive_net
     param_dicts_adapt = [
         {"params": [p for n, p in adaptive_net.named_parameters() if p.requires_grad]},
-
     ]
     if cfg.TRAIN.DISTILL_ENABLED and is_main_process():
         print("Learnable Adaptive net parameters are shown below.")
@@ -504,22 +919,37 @@ def get_optimizer_scheduler_adapt(net,adaptive_net, cfg,settings):
                 print(n)
 
     if cfg.TRAIN.OPTIMIZER == "ADAMW":
-        optimizer = torch.optim.AdamW(param_dicts, lr=cfg.TRAIN.LR,
-                                      weight_decay=cfg.TRAIN.WEIGHT_DECAY)
-        optimizer_adapt = torch.optim.AdamW(param_dicts_adapt, lr=cfg.TRAIN.LR,
-                                      weight_decay=cfg.TRAIN.WEIGHT_DECAY)
+        optimizer = torch.optim.AdamW(
+            param_dicts, lr=cfg.TRAIN.LR, weight_decay=cfg.TRAIN.WEIGHT_DECAY
+        )
+        optimizer_adapt = torch.optim.AdamW(
+            param_dicts_adapt, lr=cfg.TRAIN.LR, weight_decay=cfg.TRAIN.WEIGHT_DECAY
+        )
     else:
         raise ValueError("Unsupported Optimizer")
-    if cfg.TRAIN.SCHEDULER.TYPE == 'step':
-        lr_scheduler = torch.optim.lr_scheduler.StepLR(optimizer, cfg.TRAIN.LR_DROP_EPOCH)
-        lr_scheduler_adapt = torch.optim.lr_scheduler.StepLR(optimizer_adapt, cfg.TRAIN.LR_DROP_EPOCH)
+    if cfg.TRAIN.SCHEDULER.TYPE == "step":
+        lr_scheduler = torch.optim.lr_scheduler.StepLR(
+            optimizer, cfg.TRAIN.LR_DROP_EPOCH
+        )
+        lr_scheduler_adapt = torch.optim.lr_scheduler.StepLR(
+            optimizer_adapt, cfg.TRAIN.LR_DROP_EPOCH
+        )
+    elif cfg.TRAIN.SCHEDULER.TYPE == "cosine":
+        from lib.utils.lr_sched import CosineWarmUp
+
+        lr_scheduler = CosineWarmUp(optimizer, cfg)
+        lr_scheduler_adapt = CosineWarmUp(optimizer_adapt, cfg)
     elif cfg.TRAIN.SCHEDULER.TYPE == "Mstep":
-        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(optimizer,
-                                                            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
-                                                            gamma=cfg.TRAIN.SCHEDULER.GAMMA)
-        lr_scheduler_adapt = torch.optim.lr_scheduler.MultiStepLR(optimizer_adapt,
-                                                            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
-                                                            gamma=cfg.TRAIN.SCHEDULER.GAMMA)
+        lr_scheduler = torch.optim.lr_scheduler.MultiStepLR(
+            optimizer,
+            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
+            gamma=cfg.TRAIN.SCHEDULER.GAMMA,
+        )
+        lr_scheduler_adapt = torch.optim.lr_scheduler.MultiStepLR(
+            optimizer_adapt,
+            milestones=cfg.TRAIN.SCHEDULER.MILESTONES,
+            gamma=cfg.TRAIN.SCHEDULER.GAMMA,
+        )
     else:
         raise ValueError("Unsupported scheduler")
     return optimizer, lr_scheduler, optimizer_adapt, lr_scheduler_adapt

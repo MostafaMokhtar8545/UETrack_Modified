@@ -37,6 +37,18 @@ DATA:
   USE_NLP:
     TNL2K: False
     OTB99_LANG: False
+  COLOR_JITTER:
+    ENABLED: False                # Toggle brightness/contrast jitter
+    BRIGHTNESS: 0.2              # Max brightness shift (sampled from [1-b, 1+b])
+    CONTRAST: 0.2               # Max contrast multiplier (sampled from [1-c, 1+c])
+  GAUSSIAN_BLUR:
+    ENABLED: False                # Toggle Gaussian blur augmentation
+    PROBABILITY: 0.25             # Per-image probability of blur
+    MAX_SIGMA: 3.0               # Max blur sigma (kernel size = 2*ceil(2*sigma)+1)
+  RANDOM_ERASING:
+    ENABLED: False                # Toggle RandomErasing augmentation
+    PROBABILITY: 0.25             # Per-image probability of erasing
+    MAX_ERASE_AREA: 0.1           # Max erased area as fraction of image
 
 MODEL:
   ENCODER:
@@ -73,13 +85,13 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 0.1
+  ENCODER_MULTIPLIER: 1.0    # All layers get the same LR — encoder no longer suppressed
   BATCH_SIZE: 32
   EPOCH: 140
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
   LR_DROP_EPOCH: 301
-  NUM_WORKER: 4
+  NUM_WORKER: 3
   OPTIMIZER: ADAMW
   PRINT_INTERVAL: 50
   SCHEDULER:
