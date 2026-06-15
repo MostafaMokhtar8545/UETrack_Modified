@@ -31,12 +31,14 @@ class CosineWarmUp:
         """Set learning rate for a specific 1-indexed epoch number."""
         self.last_epoch = next_epoch
         cfg = self.cfg
+        lr_max = float(cfg.TRAIN.LR)
+        lr_min = float(cfg.TRAIN.MIN_LR)
         if next_epoch <= cfg.TRAIN.WARMUP_EPOCHS:
-            lr = cfg.TRAIN.LR * next_epoch / cfg.TRAIN.WARMUP_EPOCHS
+            lr = lr_max * next_epoch / cfg.TRAIN.WARMUP_EPOCHS
         else:
             t_cur = next_epoch - cfg.TRAIN.WARMUP_EPOCHS - 1
             t_max = cfg.TRAIN.EPOCH - cfg.TRAIN.WARMUP_EPOCHS
-            lr = cfg.TRAIN.MIN_LR + (cfg.TRAIN.LR - cfg.TRAIN.MIN_LR) * 0.5 * (
+            lr = lr_min + (lr_max - lr_min) * 0.5 * (
                 1.0 + math.cos(math.pi * t_cur / t_max)
             )
         for param_group in self.optimizer.param_groups:
@@ -48,12 +50,14 @@ class CosineWarmUp:
 
     def _get_lr(self, epoch):
         """Compute LR for a given 1-indexed epoch (for trainer's stats fallback)."""
+        lr_max = float(self.cfg.TRAIN.LR)
+        lr_min = float(self.cfg.TRAIN.MIN_LR)
         if epoch <= self.cfg.TRAIN.WARMUP_EPOCHS:
-            lr = self.cfg.TRAIN.LR * epoch / self.cfg.TRAIN.WARMUP_EPOCHS
+            lr = lr_max * epoch / self.cfg.TRAIN.WARMUP_EPOCHS
         else:
             t_cur = epoch - self.cfg.TRAIN.WARMUP_EPOCHS - 1
             t_max = self.cfg.TRAIN.EPOCH - self.cfg.TRAIN.WARMUP_EPOCHS
-            lr = self.cfg.TRAIN.MIN_LR + (
-                self.cfg.TRAIN.LR - self.cfg.TRAIN.MIN_LR
-            ) * 0.5 * (1.0 + math.cos(math.pi * t_cur / t_max))
+            lr = lr_min + (lr_max - lr_min) * 0.5 * (
+                1.0 + math.cos(math.pi * t_cur / t_max)
+            )
         return [lr]

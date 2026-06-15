@@ -23,5 +23,5 @@ TRAIN:
   SCHEDULER:
     TYPE: cosine                  # replaces step — smooth decay + warmup
   WARMUP_EPOCHS: 3                # linear ramp 0 → max_lr over 3 epochs
-  MIN_LR: 1e-7                    # decay to near-zero (locks in weights)
+  MIN_LR: 0.0                     # decay to zero (locks in weights)
   EPOCH: 30                       # cosine needs more epochs than old constant-LR 20
