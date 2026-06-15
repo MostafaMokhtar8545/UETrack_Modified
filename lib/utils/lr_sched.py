@@ -12,6 +12,9 @@ class CosineWarmUp:
         self.optimizer = optimizer
         self.cfg = cfg
         self.last_epoch = 0
+        # Preserve per-group LR ratios (e.g. encoder multiplier)
+        base_lr = float(cfg.TRAIN.LR)
+        self.lr_scales = [group["lr"] / base_lr for group in optimizer.param_groups]
         # Set initial LR for epoch 1 (no step() called yet)
         self._set_lr_for_epoch(1)
 
@@ -33,16 +36,21 @@ class CosineWarmUp:
         cfg = self.cfg
         lr_max = float(cfg.TRAIN.LR)
         lr_min = float(cfg.TRAIN.MIN_LR)
-        if next_epoch <= cfg.TRAIN.WARMUP_EPOCHS:
-            lr = lr_max * next_epoch / cfg.TRAIN.WARMUP_EPOCHS
+        warmup_epochs = cfg.TRAIN.WARMUP_EPOCHS
+        if warmup_epochs > 0 and next_epoch <= warmup_epochs:
+            lr_base = lr_max * next_epoch / warmup_epochs
         else:
-            t_cur = next_epoch - cfg.TRAIN.WARMUP_EPOCHS - 1
-            t_max = cfg.TRAIN.EPOCH - cfg.TRAIN.WARMUP_EPOCHS
-            lr = lr_min + (lr_max - lr_min) * 0.5 * (
-                1.0 + math.cos(math.pi * t_cur / t_max)
-            )
-        for param_group in self.optimizer.param_groups:
-            param_group["lr"] = lr
+            t_cur = next_epoch - warmup_epochs - 1
+            t_max = cfg.TRAIN.EPOCH - warmup_epochs
+            if t_max <= 0:
+                # No cosine phase — use min LR
+                lr_base = lr_min
+            else:
+                lr_base = lr_min + (lr_max - lr_min) * 0.5 * (
+                    1.0 + math.cos(math.pi * t_cur / t_max)
+                )
+        for param_group, scale in zip(self.optimizer.param_groups, self.lr_scales):
+            param_group["lr"] = lr_base * scale
 
     def get_last_lr(self):
         """Return current learning rates (for trainer's stats logging)."""
@@ -52,12 +60,16 @@ class CosineWarmUp:
         """Compute LR for a given 1-indexed epoch (for trainer's stats fallback)."""
         lr_max = float(self.cfg.TRAIN.LR)
         lr_min = float(self.cfg.TRAIN.MIN_LR)
-        if epoch <= self.cfg.TRAIN.WARMUP_EPOCHS:
-            lr = lr_max * epoch / self.cfg.TRAIN.WARMUP_EPOCHS
+        warmup_epochs = self.cfg.TRAIN.WARMUP_EPOCHS
+        if warmup_epochs > 0 and epoch <= warmup_epochs:
+            lr_base = lr_max * epoch / warmup_epochs
         else:
-            t_cur = epoch - self.cfg.TRAIN.WARMUP_EPOCHS - 1
-            t_max = self.cfg.TRAIN.EPOCH - self.cfg.TRAIN.WARMUP_EPOCHS
-            lr = lr_min + (lr_max - lr_min) * 0.5 * (
-                1.0 + math.cos(math.pi * t_cur / t_max)
-            )
-        return [lr]
+            t_cur = epoch - warmup_epochs - 1
+            t_max = self.cfg.TRAIN.EPOCH - warmup_epochs
+            if t_max <= 0:
+                lr_base = lr_min
+            else:
+                lr_base = lr_min + (lr_max - lr_min) * 0.5 * (
+                    1.0 + math.cos(math.pi * t_cur / t_max)
+                )
+        return [lr_base * scale for scale in self.lr_scales]

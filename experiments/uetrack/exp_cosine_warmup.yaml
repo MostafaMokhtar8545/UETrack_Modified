@@ -5,7 +5,7 @@
 #   - Cosine LR schedule with linear warmup (replaces step)
 #   - EPOCH reduced to 30 (cosine decays smoothly; longer than old 20
 #     to compensate for narrower high-LR window)
-#   - WARMUP_EPOCHS=3, MIN_LR=1e-7
+#   - WARMUP_EPOCHS=3, MIN_LR=0.0
 #
 # Usage:
 #   python scripts/train.py \
