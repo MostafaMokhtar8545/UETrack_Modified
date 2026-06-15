@@ -7,6 +7,7 @@ import torch
 import time
 from torch.utils.data.distributed import DistributedSampler
 from torch.amp import autocast, GradScaler
+from torch.optim.swa_utils import AveragedModel
 import lib.utils.misc as misc
 from lib.train.admin import multigpu
 import glob
@@ -225,6 +226,8 @@ class LTRTrainer_adapt(BaseTrainer):
         self.last_train_iou = 0.0
         self.last_val_loss = 0.0
         self.last_val_iou = 0.0
+        # SWA (Stochastic Weight Averaging) — running average of weights
+        self.swa_model = None
 
     def _log_val_loss(self, epoch, val_loss, val_iou):
         import csv
@@ -278,10 +281,21 @@ class LTRTrainer_adapt(BaseTrainer):
                         self.settings.print_interval = max(1, total_batches // 5)
                         break
 
+                # SWA start: last third of training
+                self.swa_start_epoch = max_epochs * 2 // 3 + 1
+
                 for epoch in range(self.epoch+1, max_epochs+1):
                     self.epoch = epoch
 
                     self.train_epoch()
+
+                    # SWA: update running average of weights
+                    if epoch >= self.swa_start_epoch:
+                        net = self.actor.net.module if multigpu.is_multi_gpu(self.actor.net) else self.actor.net
+                        if self.swa_model is None:
+                            self.swa_model = AveragedModel(net)
+                        else:
+                            self.swa_model.update_parameters(net)
 
                     if self.lr_scheduler is not None:
                         if self.settings.scheduler_type != 'cosine':
@@ -329,6 +343,42 @@ class LTRTrainer_adapt(BaseTrainer):
                             if epoch == max_epochs:
                                 self.save_checkpoint(is_last=True)
                                 print(f'[Epoch {epoch}] → Last epoch checkpoint saved')
+
+                # --- SWA finalization: load averaged weights, update BN, save ---
+                if self.swa_model is not None and self.settings.local_rank in [-1, 0]:
+                    net = self.actor.net.module if multigpu.is_multi_gpu(self.actor.net) else self.actor.net
+                    swa_net = self.swa_model.module if hasattr(self.swa_model, 'module') else self.swa_model
+                    # Temporarily load SWA weights into net
+                    orig_state = {k: v.clone() for k, v in net.state_dict().items()}
+                    net.load_state_dict(swa_net.state_dict())
+                    # Custom BN update: val loader yields dicts, not (img, target) tuples
+                    # Run forward passes through actor which properly unpacks data for net
+                    net.train()
+                    with torch.no_grad():
+                        for data in self.loader_val:
+                            try:
+                                if self.move_data_to_gpu:
+                                    data = data.to(self.device)
+                                data['epoch'] = self.epoch
+                                data['settings'] = self.settings
+                                self.actor(data)
+                            except Exception as e:
+                                print(f'[SWA BN update] Skipping batch due to error: {e}')
+                                continue
+                    net.eval()
+                    # Save SWA checkpoint
+                    if self._checkpoint_dir:
+                        directory = '{}/{}'.format(self._checkpoint_dir, self.settings.project_path)
+                        swa_path = '{}/swa_ep{:04d}_{:.4f}.pth.tar'.format(directory, max_epochs, self.last_val_iou)
+                        torch.save({
+                            'epoch': max_epochs,
+                            'net': net.state_dict(),
+                            'net_type': type(net).__name__,
+                            'val_iou': self.last_val_iou,
+                        }, swa_path)
+                        print(f'[SWA] Checkpoint saved to {swa_path}')
+                    # Restore original non-SWA weights
+                    net.load_state_dict(orig_state)
 
             except:
                 print('Training crashed at epoch {}'.format(epoch))

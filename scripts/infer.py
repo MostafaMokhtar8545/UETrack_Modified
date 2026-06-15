@@ -506,6 +506,11 @@ def parse_args():
                    help="Path to checkpoint (.pth.tar). If omitted, the best checkpoint from "
                         "the last training run is auto-discovered.")
 
+    # SWA
+    p.add_argument("--swa", action="store_true",
+                   help="Use the SWA checkpoint (averaged weights). Auto-discovers swa_ep*.pth.tar "
+                        "in training output dir. Ignored if --checkpoint is given.")
+
     # Tracker config
     p.add_argument("--tracker_name",  default="uetrack",       help="Tracker name")
     p.add_argument("--tracker_param", default="uetrack_small", help="Config param name")
@@ -535,15 +540,25 @@ def parse_args():
 
 
 def resolve_checkpoint(args):
-    """Return the checkpoint path — either user-specified or auto-discovered best."""
+    """Return the checkpoint path — either user-specified or auto-discovered best/SWA."""
     if args.checkpoint is not None:
         return args.checkpoint
 
-    # Auto-discover: look for the best checkpoint from the last training run
     import glob as _glob
     ckpt_dir = os.path.join(ROOT, 'uetrack_finetune', 'checkpoints', 'train',
                              args.tracker_name, args.tracker_param)
 
+    # SWA flag: look for swa_ep*.pth.tar
+    if args.swa:
+        swa_candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'swa_ep*.pth.tar')))
+        if swa_candidates:
+            ckpt = swa_candidates[-1]
+            print(f'\n  [swa] Using SWA checkpoint (already slimmed): {ckpt}')
+            return ckpt
+        print(f'\n  [swa] No SWA checkpoint found in {ckpt_dir}')
+        print(f'  [swa] Falling back to standard auto-discover...')
+
+    # Auto-discover: look for the best checkpoint from the last training run
     # Prefer global-best, then window-best (highest IoU), then last epoch
     candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'best_ep*.pth.tar')))
     if not candidates:
