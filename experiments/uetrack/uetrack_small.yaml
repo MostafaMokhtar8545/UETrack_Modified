@@ -85,7 +85,7 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 0.1
+  ENCODER_MULTIPLIER: 1.0    # All layers get the same LR — encoder no longer suppressed
   BATCH_SIZE: 32
   EPOCH: 140
   GRAD_CLIP_NORM: 0.1
