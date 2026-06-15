@@ -25,8 +25,9 @@ Examples:
 """
 
 import os
-os.environ['TF_CPP_MIN_LOG_LEVEL'] = '3'
-os.environ['TF_ENABLE_ONEDNN_OPTS'] = '0'
+
+os.environ["TF_CPP_MIN_LOG_LEVEL"] = "3"
+os.environ["TF_ENABLE_ONEDNN_OPTS"] = "0"
 import sys
 import argparse
 import json
@@ -35,8 +36,10 @@ import random
 import cv2
 import numpy as np
 
-#  Path setup 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Go up one level from /scripts
+#  Path setup
+ROOT = os.path.dirname(
+    os.path.dirname(os.path.abspath(__file__))
+)  # Go up one level from /scripts
 if ROOT not in sys.path:
     sys.path.insert(0, ROOT)
 
@@ -47,7 +50,8 @@ from lib.test.evaluation.tracker import Tracker
 def compute_iou(pred, gt):
     px, py, pw, ph = pred
     gx, gy, gw, gh = gt
-    ix = max(px, gx);  iy = max(py, gy)
+    ix = max(px, gx)
+    iy = max(py, gy)
     iw = max(0, min(px + pw, gx + gw) - ix)
     ih = max(0, min(py + ph, gy + gh) - iy)
     inter = iw * ih
@@ -64,8 +68,10 @@ def compute_auc(predictions, gt_boxes, thresholds=None):
 
 
 def compute_centre_error(pred, gt):
-    cx_p = pred[0] + pred[2] / 2;  cy_p = pred[1] + pred[3] / 2
-    cx_g = gt[0]   + gt[2]  / 2;   cy_g = gt[1]   + gt[3]  / 2
+    cx_p = pred[0] + pred[2] / 2
+    cy_p = pred[1] + pred[3] / 2
+    cx_g = gt[0] + gt[2] / 2
+    cy_g = gt[1] + gt[3] / 2
     return np.sqrt((cx_p - cx_g) ** 2 + (cy_p - cy_g) ** 2)
 
 
@@ -84,28 +90,31 @@ def compute_norm_precision(predictions, gt_boxes, thresholds=None):
 
 def print_metrics_row(num, total, name, auc, prec, fps):
     score = 0.6 * auc + 0.4 * prec
-    print(f"  [{num:>3}/{total}]  {name:<40}  "
-          f"AUC: {auc:.4f}  NPrec: {prec:.4f}  Score: {score:.4f}  FPS: {fps:>6.1f}")
+    print(
+        f"  [{num:>3}/{total}]  {name:<40}  "
+        f"AUC: {auc:.4f}  NPrec: {prec:.4f}  Score: {score:.4f}  FPS: {fps:>6.1f}"
+    )
 
 
 def print_summary(label, n_seqs, auc_scores, prec_scores, mean_fps):
-    mean_auc   = sum(auc_scores)  / len(auc_scores)
-    mean_prec  = sum(prec_scores) / len(prec_scores)
+    mean_auc = sum(auc_scores) / len(auc_scores)
+    mean_prec = sum(prec_scores) / len(prec_scores)
     mean_score = 0.6 * mean_auc + 0.4 * mean_prec
-    print(f"\n{'─'*55}")
+    print(f"\n{'─' * 55}")
     print(f"  {label}")
     print(f"  Sequences : {n_seqs}")
     print(f"  Mean AUC  : {mean_auc:.4f}")
     print(f"  Mean NPrec: {mean_prec:.4f}")
     print(f"  Mean Score: {mean_score:.4f}")
     print(f"  Mean FPS  : {mean_fps:.2f}")
-    print(f"{'─'*55}")
+    print(f"{'─' * 55}")
 
 
 #  I/O helpers
 def step_patch():
     """Fast-iTPN handles RGB/RGBRGB channel matching internally."""
     print("\nFast-iTPN channel guard active; no source patching needed.")
+
 
 def load_annotation(ann_path):
     """Read annotation file (no extension) — one x y w h bbox per line."""
@@ -144,8 +153,10 @@ def generate_csv(results_dir, manifest, output_csv):
             lines = [l.strip() for l in f if l.strip()]
 
         if len(lines) != seq_info["n_frames"]:
-            print(f"  [WARNING] {seq_id}: {len(lines)} result frames vs "
-                  f"{seq_info['n_frames']} expected")
+            print(
+                f"  [WARNING] {seq_id}: {len(lines)} result frames vs "
+                f"{seq_info['n_frames']} expected"
+            )
 
         for i, line in enumerate(lines):
             vals = line.split()
@@ -240,22 +251,26 @@ def discover_sequences(dataset_path, source):
             frame_files = sorted(f for f in os.listdir(seq_path) if f.startswith("img"))
             if not frame_files:
                 continue
-            sequences.append({
-                "name":     seq_name,
-                "path":     seq_path,
-                "ann_path": ann_path if ann_exists else None,
-            })
+            sequences.append(
+                {
+                    "name": seq_name,
+                    "path": seq_path,
+                    "ann_path": ann_path if ann_exists else None,
+                }
+            )
 
         elif source == "video":
             videos = [f for f in os.listdir(seq_path) if f.endswith(".mp4")]
             if not videos:
                 continue
-            sequences.append({
-                "name":       seq_name,
-                "path":       seq_path,
-                "video_path": os.path.join(seq_path, videos[0]),
-                "ann_path":   ann_path if ann_exists else None,
-            })
+            sequences.append(
+                {
+                    "name": seq_name,
+                    "path": seq_path,
+                    "video_path": os.path.join(seq_path, videos[0]),
+                    "ann_path": ann_path if ann_exists else None,
+                }
+            )
 
     return sequences
 
@@ -274,14 +289,18 @@ def handle_frames_eval(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
+        preds, times = run_sequence(
+            tracker_module, iter_frames_from_dir(seq["path"]), gt[0]
+        )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        auc  = compute_auc(preds, gt[:len(preds)])
-        prec = compute_norm_precision(preds, gt[:len(preds)])
-        all_auc.append(auc);  all_prec.append(prec)
+        auc = compute_auc(preds, gt[: len(preds)])
+        prec = compute_norm_precision(preds, gt[: len(preds)])
+        all_auc.append(auc)
+        all_prec.append(prec)
 
         print_metrics_row(num, len(sequences), seq["name"], auc, prec, fps)
         save_results(args.save_results, seq["name"], preds, times)
@@ -302,13 +321,18 @@ def handle_frames_test(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
+        preds, times = run_sequence(
+            tracker_module, iter_frames_from_dir(seq["path"]), gt[0]
+        )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        print(f"  [{num:>3}/{len(sequences)}]  {seq['name']:<40}  "
-              f"Frames: {len(preds)}  FPS: {fps:>6.1f}")
+        print(
+            f"  [{num:>3}/{len(sequences)}]  {seq['name']:<40}  "
+            f"Frames: {len(preds)}  FPS: {fps:>6.1f}"
+        )
         save_results(args.save_results, seq["name"], preds, times)
 
     mean_fps = total_frames / total_time if total_time > 0 else 0
@@ -331,15 +355,17 @@ def handle_video_eval(args, tracker_module):
         preds, times = run_sequence(
             tracker_module,
             iter_frames_from_video(seq["video_path"], n_frames=len(gt)),
-            gt[0]
+            gt[0],
         )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        auc  = compute_auc(preds, gt[:len(preds)])
-        prec = compute_norm_precision(preds, gt[:len(preds)])
-        all_auc.append(auc);  all_prec.append(prec)
+        auc = compute_auc(preds, gt[: len(preds)])
+        prec = compute_norm_precision(preds, gt[: len(preds)])
+        all_auc.append(auc)
+        all_prec.append(prec)
 
         print_metrics_row(num, len(sequences), seq["name"], auc, prec, fps)
         save_results(args.save_results, seq["name"], preds, times)
@@ -360,13 +386,18 @@ def handle_video_test(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_video(seq["video_path"]), gt[0])
+        preds, times = run_sequence(
+            tracker_module, iter_frames_from_video(seq["video_path"]), gt[0]
+        )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        print(f"  [{num:>3}/{len(sequences)}]  {seq['name']:<40}  "
-              f"Frames: {len(preds)}  FPS: {fps:>6.1f}")
+        print(
+            f"  [{num:>3}/{len(sequences)}]  {seq['name']:<40}  "
+            f"Frames: {len(preds)}  FPS: {fps:>6.1f}"
+        )
         save_results(args.save_results, seq["name"], preds, times)
 
     mean_fps = total_frames / total_time if total_time > 0 else 0
@@ -403,7 +434,9 @@ def handle_manifest_eval(args, tracker_module):
         manifest = json.load(f)
 
     exclude = set(args.exclude or [])
-    sequences = sample_stratified(manifest["train"], args.n_eval_seqs, args.seed, exclude)
+    sequences = sample_stratified(
+        manifest["train"], args.n_eval_seqs, args.seed, exclude
+    )
     print(f"  Sampled {len(sequences)} sequences from train split\n")
 
     all_auc, all_prec = [], []
@@ -411,7 +444,7 @@ def handle_manifest_eval(args, tracker_module):
 
     for num, (seq_id, meta) in enumerate(sequences, 1):
         video_path = os.path.join(args.dataset, meta["video_path"])
-        anno_path  = os.path.join(args.dataset, meta["annotation_path"])
+        anno_path = os.path.join(args.dataset, meta["annotation_path"])
 
         try:
             gt = load_annotation(anno_path)
@@ -422,15 +455,17 @@ def handle_manifest_eval(args, tracker_module):
         preds, times = run_sequence(
             tracker_module,
             iter_frames_from_video(video_path, n_frames=meta["n_frames"]),
-            gt[0]
+            gt[0],
         )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        auc  = compute_auc(preds, gt[:len(preds)])
-        prec = compute_norm_precision(preds, gt[:len(preds)])
-        all_auc.append(auc);  all_prec.append(prec)
+        auc = compute_auc(preds, gt[: len(preds)])
+        prec = compute_norm_precision(preds, gt[: len(preds)])
+        all_auc.append(auc)
+        all_prec.append(prec)
 
         print_metrics_row(num, len(sequences), seq_id, auc, prec, fps)
 
@@ -454,7 +489,7 @@ def handle_manifest_test(args, tracker_module):
 
     for num, (seq_id, meta) in enumerate(sequences, 1):
         video_path = os.path.join(args.dataset, meta["video_path"])
-        anno_path  = os.path.join(args.dataset, meta["annotation_path"])
+        anno_path = os.path.join(args.dataset, meta["annotation_path"])
 
         try:
             gt = load_annotation(anno_path)
@@ -465,14 +500,17 @@ def handle_manifest_test(args, tracker_module):
         preds, times = run_sequence(
             tracker_module,
             iter_frames_from_video(video_path, n_frames=meta["n_frames"]),
-            gt[0]
+            gt[0],
         )
 
         fps = avg_fps(times)
-        total_frames += len(times[1:]);  total_time += sum(times[1:])
+        total_frames += len(times[1:])
+        total_time += sum(times[1:])
 
-        print(f"  [{num:>3}/{len(sequences)}]  {seq_id:<40}  "
-              f"Frames: {len(preds)}  FPS: {fps:>6.1f}")
+        print(
+            f"  [{num:>3}/{len(sequences)}]  {seq_id:<40}  "
+            f"Frames: {len(preds)}  FPS: {fps:>6.1f}"
+        )
         save_results(results_dir, seq_id.replace("/", "_"), preds, times)
 
     mean_fps = total_frames / total_time if total_time > 0 else 0
@@ -483,14 +521,20 @@ def handle_manifest_test(args, tracker_module):
 
 
 #  Entry point
-MODES = ["frames-eval", "frames-test", "video-eval", "video-test",
-         "manifest-eval", "manifest-test"]
+MODES = [
+    "frames-eval",
+    "frames-test",
+    "video-eval",
+    "video-test",
+    "manifest-eval",
+    "manifest-test",
+]
 
 HANDLERS = {
-    "frames-eval":   handle_frames_eval,
-    "frames-test":   handle_frames_test,
-    "video-eval":    handle_video_eval,
-    "video-test":    handle_video_test,
+    "frames-eval": handle_frames_eval,
+    "frames-test": handle_frames_test,
+    "video-eval": handle_video_eval,
+    "video-test": handle_video_test,
     "manifest-eval": handle_manifest_eval,
     "manifest-test": handle_manifest_test,
 }
@@ -500,57 +544,110 @@ def parse_args():
     p = argparse.ArgumentParser(description="UETrack Inference Script")
 
     # Required
-    p.add_argument("--mode",       required=True, choices=MODES, help="Inference mode")
-    p.add_argument("--dataset",    required=True, help="Path to dataset root")
-    p.add_argument("--checkpoint", default=None,
-                   help="Path to checkpoint (.pth.tar). If omitted, the best checkpoint from "
-                        "the last training run is auto-discovered.")
+    p.add_argument("--mode", required=True, choices=MODES, help="Inference mode")
+    p.add_argument("--dataset", required=True, help="Path to dataset root")
+    p.add_argument(
+        "--checkpoint",
+        default=None,
+        help="Path to checkpoint (.pth.tar). If omitted, the best checkpoint from "
+        "the last training run is auto-discovered.",
+    )
+
+    # SWA
+    p.add_argument(
+        "--swa",
+        action="store_true",
+        help="Use the SWA checkpoint (averaged weights from epoch 20-30). "
+        "Auto-discovers swa_ep*.pth.tar in training output dir. "
+        "Ignored if --checkpoint is given.",
+    )
 
     # Tracker config
-    p.add_argument("--tracker_name",  default="uetrack",       help="Tracker name")
+    p.add_argument("--tracker_name", default="uetrack", help="Tracker name")
     p.add_argument("--tracker_param", default="uetrack_small", help="Config param name")
-    p.add_argument("--dataset_name",  default="video",
-                   help="Dataset label passed to tracker (affects update intervals etc.)")
-    p.add_argument("--debug", type=int, default=0, help="Debug level (0=off, 1=visualize)")
+    p.add_argument(
+        "--dataset_name",
+        default="video",
+        help="Dataset label passed to tracker (affects update intervals etc.)",
+    )
+    p.add_argument(
+        "--debug", type=int, default=0, help="Debug level (0=off, 1=visualize)"
+    )
 
     # Manifest options
-    p.add_argument("--manifest",    default=None, help="Path to manifest.json (manifest modes only)")
-    p.add_argument("--n_eval_seqs", type=int, default=300, help="Sequences to sample in manifest-eval")
-    p.add_argument("--seed",        type=int, default=42)
-    p.add_argument("--exclude",     nargs="*", default=[], help="Sequence IDs to exclude")
+    p.add_argument(
+        "--manifest", default=None, help="Path to manifest.json (manifest modes only)"
+    )
+    p.add_argument(
+        "--n_eval_seqs",
+        type=int,
+        default=300,
+        help="Sequences to sample in manifest-eval",
+    )
+    p.add_argument("--seed", type=int, default=42)
+    p.add_argument("--exclude", nargs="*", default=[], help="Sequence IDs to exclude")
 
     # ONNX Runtime
-    p.add_argument("--use_onnx", action="store_true",
-                   help="Use ONNX Runtime for inference (requires exported .onnx file)")
-    p.add_argument("--onnx_model", default=None,
-                   help="Path to combined model .onnx (default: next to checkpoint)")
+    p.add_argument(
+        "--use_onnx",
+        action="store_true",
+        help="Use ONNX Runtime for inference (requires exported .onnx file)",
+    )
+    p.add_argument(
+        "--onnx_model",
+        default=None,
+        help="Path to combined model .onnx (default: next to checkpoint)",
+    )
 
     # Output
-    p.add_argument("--save_results", default="./results",
-                   help="Directory for per-sequence .txt and _time.txt files")
-    p.add_argument("--output_csv",   default="submission.csv",
-                   help="Output CSV path (manifest-test only)")
+    p.add_argument(
+        "--save_results",
+        default="./results",
+        help="Directory for per-sequence .txt and _time.txt files",
+    )
+    p.add_argument(
+        "--output_csv",
+        default="submission.csv",
+        help="Output CSV path (manifest-test only)",
+    )
 
     return p.parse_args()
 
 
 def resolve_checkpoint(args):
-    """Return the checkpoint path — either user-specified or auto-discovered best."""
+    """Return the checkpoint path — either user-specified or auto-discovered best/SWA."""
     if args.checkpoint is not None:
         return args.checkpoint
 
-    # Auto-discover: look for the best checkpoint from the last training run
     import glob as _glob
-    ckpt_dir = os.path.join(ROOT, 'uetrack_finetune', 'checkpoints', 'train',
-                             args.tracker_name, args.tracker_param)
 
+    ckpt_dir = os.path.join(
+        ROOT,
+        "uetrack_finetune",
+        "checkpoints",
+        "train",
+        args.tracker_name,
+        args.tracker_param,
+    )
+
+    # SWA flag: look for swa_ep*.pth.tar in the training output dir
+    if args.swa:
+        swa_candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "swa_ep*.pth.tar")))
+        if swa_candidates:
+            ckpt = swa_candidates[-1]
+            print(f"\n  [swa] Using SWA checkpoint (already slimmed): {ckpt}")
+            return ckpt
+        print(f"\n  [swa] No SWA checkpoint found in {ckpt_dir}")
+        print(f"  [swa] Falling back to standard auto-discover...")
+
+    # Auto-discover: look for the best checkpoint from the last training run
     # Prefer global-best, then window-best (highest IoU), then last epoch
-    candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'best_ep*.pth.tar')))
+    candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "best_ep*.pth.tar")))
     if not candidates:
         # Window-best / last-epoch checkpoints (epXXXX_*.pth.tar)
-        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'ep*.pth.tar')))
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "ep*.pth.tar")))
     if not candidates:
-        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'last_ep*.pth.tar')))
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, "last_ep*.pth.tar")))
 
     if candidates:
         ckpt = candidates[-1]
@@ -567,7 +664,9 @@ def main():
     args = parse_args()
 
     if args.mode in ("manifest-eval", "manifest-test") and not args.manifest:
-        raise ValueError("--manifest is required for manifest-eval and manifest-test modes")
+        raise ValueError(
+            "--manifest is required for manifest-eval and manifest-test modes"
+        )
 
     args.checkpoint = resolve_checkpoint(args)
 
@@ -587,18 +686,22 @@ def main():
     # RGB-only inference — disable multimodal language to avoid loading CLIP
     params.cfg.DATA.MULTI_MODAL_LANGUAGE = False
     params.cfg.TEST.MULTI_MODAL_LANGUAGE.DEFAULT = False
-    # params.cfg.DATA.MULTI_MODAL_VISION = False        
-    # params.cfg.TEST.MULTI_MODAL_VISION.DEFAULT = False 
-    
+    # params.cfg.DATA.MULTI_MODAL_VISION = False
+    # params.cfg.TEST.MULTI_MODAL_VISION.DEFAULT = False
+
     tracker_module = tracker_obj.create_tracker(params)
     print(f"  Tracker loaded: {args.tracker_name}/{args.tracker_param}\n")
 
-    clip_mods = [m for m in __import__('sys').modules if any(x in m.lower() for x in ('clip', 'tokeniz', 'ftfy', 'open_clip'))]
+    clip_mods = [
+        m
+        for m in __import__("sys").modules
+        if any(x in m.lower() for x in ("clip", "tokeniz", "ftfy", "open_clip"))
+    ]
     if clip_mods:
         print("\nCLIP/text modules were loaded:", sorted(clip_mods))
     else:
         print("\nClean — no CLIP/text modules loaded")
-        
+
     HANDLERS[args.mode](args, tracker_module)
 
 
