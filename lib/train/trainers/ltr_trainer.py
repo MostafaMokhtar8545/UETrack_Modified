@@ -347,10 +347,11 @@ class LTRTrainer_adapt(BaseTrainer):
                 # --- SWA finalization: load averaged weights, update BN, save ---
                 if self.swa_model is not None and self.settings.local_rank in [-1, 0]:
                     net = self.actor.net.module if multigpu.is_multi_gpu(self.actor.net) else self.actor.net
-                    swa_net = self.swa_model.module if hasattr(self.swa_model, 'module') else self.swa_model
-                    # Temporarily load SWA weights into net
+                    # AveragedModel stores averaged weights in its own state_dict,
+                    # NOT in .module (which is a one-time deepcopy of the original net).
+                    # Load directly from the AveragedModel instance.
                     orig_state = {k: v.clone() for k, v in net.state_dict().items()}
-                    net.load_state_dict(swa_net.state_dict())
+                    net.load_state_dict(self.swa_model.state_dict(), strict=False)
                     # Custom BN update: val loader yields dicts, not (img, target) tuples
                     # Run forward passes through actor which properly unpacks data for net
                     net.train()

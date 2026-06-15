@@ -1,0 +1,34 @@
+# Experiment 014: Distillation baseline — more data, cosine warmup, encoder multiplier
+#
+# Purpose: Establish the new ceiling with 670 training sequences (MTC_SOT + WEBUAV),
+# cosine warmup scheduler, and encoder_multiplier=0.5. Distillation ON as safety net.
+#
+# Changes from base uetrack_small.yaml:
+#   - Cosine LR schedule with linear warmup (replaces step)
+#   - EPOCH reduced to 22 (cosine tail; keep every epoch productive)
+#   - WARMUP_EPOCHS=3, MIN_LR=0.0
+#   - ENCODER_MULTIPLIER=0.5 (encoder half the LR of head)
+#   - Distillation ON (same as Exp1 — buggy KD, only feat loss active)
+#   - No custom augs beyond default pipeline
+#   - Datasets passed via CLI (--train_dataset /data/train)
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /data/mtc_sot_p1 --mtc_p2 /data/mtc_sot_p2 \
+#     --mtc_p3 /data/mtc_sot_p3 --mtc_p4 /data/mtc_sot_p4 \
+#     --mtc_frames /data/mtc_sot_frames \
+#     --webuav_part1 /data/webuav_part1 --webuav_part2 /data/webuav_part2 \
+#     --webuav_part3 /data/webuav_part3 --webuav_part4 /data/webuav_part4 \
+#     --val_dataset /data/val \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp_014_distill_baseline.yaml
+#
+TRAIN:
+  ENCODER_MULTIPLIER: 0.5          # Encoder at half the head LR
+  EPOCH: 22                        # Cosine — every epoch productive
+  DISTILL_ENABLED: True            # Safety net for harder training data
+  SCHEDULER:
+    TYPE: cosine                   # Smooth decay replaces step drop
+  WARMUP_EPOCHS: 3                 # Linear ramp 0 → max_lr
+  MIN_LR: 0.0                      # Decay to zero
