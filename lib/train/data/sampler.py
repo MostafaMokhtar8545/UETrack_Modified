@@ -121,6 +121,8 @@ class TrackingSampler(torch.utils.data.Dataset):
                     template_frame_ids = None
                     search_frame_ids = None
                     gap_increase = 0
+                    # 30% chance: force minimum gap of 50-200 frames to simulate fast motion
+                    min_search_offset = random.randint(50, 200) if random.random() < 0.3 else 1
 
                     if self.frame_sample_mode == 'causal':
                         # Sample test and train frames in a causal manner, i.e. search_frame_ids > template_frame_ids
@@ -136,9 +138,9 @@ class TrackingSampler(torch.utils.data.Dataset):
                                     print("too large image gap, check the sampler, current gap: "+str(gap_increase))
                                 continue
                             template_frame_ids = base_frame_id + prev_frame_ids
-                            search_frame_ids = self._sample_visible_ids(visible, min_id=template_frame_ids[0] + 1,
-                                                                      max_id=template_frame_ids[0] + self.max_gap + gap_increase,
-                                                                      num_ids=self.num_search_frames)
+                            search_frame_ids = self._sample_visible_ids(visible, min_id=template_frame_ids[0] + min_search_offset,
+                                                                       max_id=template_frame_ids[0] + self.max_gap + gap_increase,
+                                                                       num_ids=self.num_search_frames)
                             # Increase gap until a frame is found
                             gap_increase += 5
                             if gap_increase > 1000:
