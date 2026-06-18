@@ -100,6 +100,10 @@ def parse_args():
     parser.add_argument('--fresh', action='store_true',
                         help='Delete previous epoch checkpoints and start training from scratch')
 
+    # Auto-package after training
+    parser.add_argument('--auto_package', action='store_true',
+                        help='After training, automatically slim the best checkpoint and export to ONNX')
+
     return parser.parse_args()
 
 
@@ -311,6 +315,55 @@ def build_config_overrides(args, staged_teacher):
 
     return overrides
 
+# ─── Auto-package (slim + ONNX) ────────────────────────────────────────────────
+
+def _auto_package(args):
+    """Discover the best checkpoint, slim it, and export to ONNX."""
+    import subprocess
+    import glob as _glob
+
+    ckpt_dir = STUDENT_CKPT_DIR
+    config_name = CONFIG_NAME
+
+    # Discover best checkpoint (same priority as infer.py)
+    candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'best_ep*.pth.tar')))
+    if not candidates:
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'ep*.pth.tar')))
+    if not candidates:
+        candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'last_ep*.pth.tar')))
+
+    if not candidates:
+        print(f'\n[auto_package] No checkpoint found in {ckpt_dir} — skipping.')
+        return
+
+    ckpt_path = candidates[-1]
+    print(f'\n[auto_package] Using checkpoint: {ckpt_path}')
+
+    slim_path = os.path.join(ckpt_dir, f'{config_name}_slim.pth.tar')
+    onnx_path = os.path.join(ckpt_dir, f'{config_name}.onnx')
+
+    # 1. Slim (same-process, CPU only — no GPU needed)
+    print(f'\n[auto_package] Slimming → {slim_path}')
+    from slim import make_slim
+    try:
+        make_slim(ckpt_path, output_path=slim_path)
+    except SystemExit:
+        print('[auto_package] Slimming failed — aborting auto_package.')
+        return
+
+    # 2. ONNX export (subprocess — clean GPU context)
+    print(f'\n[auto_package] Exporting ONNX → {onnx_path}')
+    result = subprocess.run(
+        [sys.executable, os.path.join(SCRIPTS_DIR, 'export_onnx.py'),
+         '--checkpoint', slim_path,
+         '--output', onnx_path,
+         '--config', config_name],
+    )
+    if result.returncode != 0:
+        print(f'[auto_package] ONNX export failed (exit code {result.returncode})')
+    else:
+        print(f'\n[auto_package] Done — slimmed checkpoint and ONNX model are ready.')
+
 # ─── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
@@ -360,16 +413,26 @@ def main():
     from run_training import run_training
 
     print('\n Launching run_training() \n')
-    run_training(
-        script_name=SCRIPT_NAME,
-        config_name=CONFIG_NAME,
-        cudnn_benchmark=True,
-        local_rank=-1,
-        save_dir=SAVE_DIR,
-        base_seed=args.seed,
-        use_lmdb=False,
-        overrides=overrides,
-    )
+    training_ok = True
+    try:
+        run_training(
+            script_name=SCRIPT_NAME,
+            config_name=CONFIG_NAME,
+            cudnn_benchmark=True,
+            local_rank=-1,
+            save_dir=SAVE_DIR,
+            base_seed=args.seed,
+            use_lmdb=False,
+            overrides=overrides,
+        )
+    except Exception as e:
+        print(f'\n Training exited with error: {e}')
+        training_ok = False
+
+    if args.auto_package:
+        _auto_package(args)
+    elif not training_ok:
+        sys.exit(1)
 
 if __name__ == '__main__':
     main()

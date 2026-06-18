@@ -2,10 +2,9 @@
 slim.py — Strip text_encoder, adjust_layers, and interface_text_proj from a UETrack checkpoint
 ===============================================================================================
 Usage:
-    python slim.py <checkpoint_path>
+    python slim.py <checkpoint_path> [--output <path>]
 
-Output:
-    ./slim_model/uetrack_small_slim.pth.tar
+If --output is omitted, defaults to ./slim_model/uetrack_small_slim.pth.tar.
 """
 
 import sys
@@ -23,14 +22,17 @@ OUTPUT_NAME     = 'uetrack_small_slim.pth.tar'
 KEEP_KEYS = ['epoch', 'net_type', 'net', 'net_info', 'settings']
 
 #  Core
-def make_slim(ckpt_path: str):
+def make_slim(ckpt_path: str, output_path=None):
     if not os.path.exists(ckpt_path):
         print(f"Checkpoint not found: {ckpt_path}")
         sys.exit(1)
 
     sys.path.insert(0, REPO_DIR)
-    os.makedirs(OUTPUT_DIR, exist_ok=True)
-    output_path = os.path.join(OUTPUT_DIR, OUTPUT_NAME)
+    if output_path is None:
+        os.makedirs(OUTPUT_DIR, exist_ok=True)
+        output_path = os.path.join(OUTPUT_DIR, OUTPUT_NAME)
+    else:
+        os.makedirs(os.path.dirname(output_path), exist_ok=True)
 
     print(f"Loading: {ckpt_path}")
     ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=False)
@@ -70,8 +72,11 @@ def make_slim(ckpt_path: str):
 
 #  Entry point
 if __name__ == '__main__':
-    if len(sys.argv) != 2:
-        print("Usage: python slim.py <checkpoint_path>")
-        sys.exit(1)
+    import argparse
+    parser = argparse.ArgumentParser(description='Slim a UETrack checkpoint')
+    parser.add_argument('checkpoint', help='Path to checkpoint (.pth.tar)')
+    parser.add_argument('--output', default=None,
+                        help='Output path for slimmed checkpoint (default: ./slim_model/uetrack_small_slim.pth.tar)')
+    args = parser.parse_args()
 
-    make_slim(sys.argv[1])
+    make_slim(args.checkpoint, args.output)

@@ -20,7 +20,11 @@ class UETrack(BaseTracker):
         self.ort = None
         if self.use_onnx:
             import onnxruntime as ort
-            model_path = getattr(self.params, 'onnx_model', 'uetrack.onnx')
+            model_path = getattr(self.params, 'onnx_model', None)
+            if model_path is None:
+                ckpt_dir = os.path.dirname(self.params.checkpoint)
+                config_name = os.path.basename(ckpt_dir)
+                model_path = os.path.join(ckpt_dir, f'{config_name}.onnx')
             self.ort = ort.InferenceSession(model_path, providers=['CUDAExecutionProvider'])
             self.network = None
             print(f'[UETrack] ONNX Runtime enabled — {model_path}')
