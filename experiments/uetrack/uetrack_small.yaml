@@ -33,7 +33,6 @@ DATA:
     - AERIAL_SOT_VAL
     DATASETS_RATIO:
     - 1
-    SAMPLE_PER_EPOCH: 5000
   USE_NLP:
     TNL2K: False
     OTB99_LANG: False
@@ -90,18 +89,18 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 1.0    # All layers get the same LR — encoder no longer suppressed
+  ENCODER_MULTIPLIER: 0.1    # Encoder at 0.1× the head LR (protects pretrained backbone)
   BATCH_SIZE: 32
-  EPOCH: 140
+  EPOCH: 30
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
-  LR_DROP_EPOCH: 301
   NUM_WORKER: 3
   OPTIMIZER: ADAMW
   PRINT_INTERVAL: 50
   SCHEDULER:
-    TYPE: step
-    DECAY_RATE: 0.1
+    TYPE: cosine
+    MIN_LR: 0.0
+  WARMUP_EPOCHS: 3
   WEIGHT_DECAY: 0.0001
   # Distillation settings
   DISTILL_ENABLED: True                # activate distillation (False = silence teacher)

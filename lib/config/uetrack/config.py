@@ -89,7 +89,7 @@ cfg.TRAIN.LR_DROP_EPOCH = 144
 cfg.TRAIN.BATCH_SIZE = 32
 cfg.TRAIN.NUM_WORKER = 4
 cfg.TRAIN.OPTIMIZER = "ADAMW"
-cfg.TRAIN.ENCODER_MULTIPLIER = 1.0  # encoder's LR = this factor * LR (1.0 = same as rest)
+cfg.TRAIN.ENCODER_MULTIPLIER = 0.1  # encoder's LR = this factor * LR (0.1 = backbone protected)
 cfg.TRAIN.FREEZE_ENCODER = False  # for freezing the parameters of encoder
 cfg.TRAIN.ENCODER_OPEN = []  # only for debug, open some layers of encoder when FREEZE_ENCODER is True
 cfg.TRAIN.CE_WEIGHT = 1.0  # weight for cross-entropy loss
