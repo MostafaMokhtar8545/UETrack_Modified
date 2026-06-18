@@ -62,6 +62,7 @@ def step_check_repo():
         'lib/models/uetrack/fastitpn.py',
         'tracking/create_default_local_file.py',
         'experiments/uetrack/uetrack_small.yaml',
+        'experiments/uetrack/uetrack_base.yaml',
         'scripts/train.py',
         'scripts/slim.py',
         'scripts/infer.py',

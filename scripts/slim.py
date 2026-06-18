@@ -2,9 +2,12 @@
 slim.py — Strip text_encoder, adjust_layers, and interface_text_proj from a UETrack checkpoint
 ===============================================================================================
 Usage:
-    python slim.py <checkpoint_path> [--output <path>]
+    python slim.py <checkpoint_path> [--output <path>] [--config uetrack_small]
 
-If --output is omitted, defaults to ./slim_model/uetrack_small_slim.pth.tar.
+If --output is omitted, the default output path is derived from --config:
+    ./slim_model/<config>_slim.pth.tar
+    e.g. --config uetrack_small  → ./slim_model/uetrack_small_slim.pth.tar
+         --config uetrack_base   → ./slim_model/uetrack_base_slim.pth.tar
 """
 
 import sys
@@ -18,7 +21,7 @@ from collections import OrderedDict
 REPO_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # Go up one level from /scripts
 REMOVE_PREFIXES = ['text_encoder']  # interface_text_proj preserved (tiny ~0.2M params, needed for cached text embed projection)
 OUTPUT_DIR = os.path.join(os.getcwd(), 'slim_model')
-OUTPUT_NAME     = 'uetrack_small_slim.pth.tar'
+OUTPUT_NAME     = 'uetrack_small_slim.pth.tar'  # default; overridden by --config
 KEEP_KEYS = ['epoch', 'net_type', 'net', 'net_info', 'settings']
 
 #  Core
@@ -76,7 +79,15 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description='Slim a UETrack checkpoint')
     parser.add_argument('checkpoint', help='Path to checkpoint (.pth.tar)')
     parser.add_argument('--output', default=None,
-                        help='Output path for slimmed checkpoint (default: ./slim_model/uetrack_small_slim.pth.tar)')
+                        help='Output path for slimmed checkpoint (default: derived from --config)')
+    parser.add_argument('--config', type=str, default='uetrack_small',
+                        choices=['uetrack_small', 'uetrack_base'],
+                        help='Model config name (default: uetrack_small). Used to derive default output path.')
     args = parser.parse_args()
+
+    # Derive default output name from config if not specified
+    if args.output is None:
+        output_name = f'{args.config}_slim.pth.tar'
+        args.output = os.path.join(OUTPUT_DIR, output_name)
 
     make_slim(args.checkpoint, args.output)

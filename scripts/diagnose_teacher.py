@@ -42,7 +42,6 @@ sys.path.insert(0, os.path.join(ROOT, 'lib', 'train'))
 from lib.config.uetrack.config import cfg, update_config_from_file
 
 from lib.models.uetrack.fastitpn_teacher import fastitpnb
-from lib.models.uetrack.fastitpn import fastitpnt_layer4
 from lib.models.uetrack.encoder import EncoderBase
 from lib.models.uetrack.decoder import build_decoder
 from lib.models.uetrack.task_decoder import build_task_decoder
@@ -196,9 +195,14 @@ def build_teacher(cfg, teacher_ckpt_path):
 
 
 def build_student(cfg, student_ckpt_path):
-    """Build UETrack student (fastitpnt_layer4 encoder) and load checkpoint."""
+    """Build UETrack student encoder from cfg.MODEL.ENCODER.TYPE and load checkpoint."""
 
-    body = fastitpnt_layer4(
+    import importlib
+    encoder_fn = getattr(
+        importlib.import_module('lib.models.uetrack.fastitpn'),
+        cfg.MODEL.ENCODER.TYPE,
+    )
+    body = encoder_fn(
         pretrained=False,
         search_size=cfg.DATA.SEARCH.SIZE,
         template_size=cfg.DATA.TEMPLATE.SIZE,
@@ -373,6 +377,9 @@ def main():
                         help='Student checkpoint (.pth.tar)')
     parser.add_argument('--teacher_checkpoint', required=True,
                         help='Teacher checkpoint (.pth.tar)')
+    parser.add_argument('--config', default='uetrack_small',
+                        choices=['uetrack_small', 'uetrack_base'],
+                        help='Model config name (default: uetrack_small)')
     parser.add_argument('--search_factor', type=float, default=4.0)
     parser.add_argument('--search_size', type=int, default=224)
     parser.add_argument('--template_factor', type=float, default=2.0)
@@ -380,7 +387,7 @@ def main():
     args = parser.parse_args()
 
     # ─── Load config ─────────────────────────────────────────────────
-    yaml_path = os.path.join(ROOT, 'experiments/uetrack/uetrack_small.yaml')
+    yaml_path = os.path.join(ROOT, 'experiments/uetrack', f'{args.config}.yaml')
     if not os.path.exists(yaml_path):
         print(f'Config not found: {yaml_path}')
         sys.exit(1)
@@ -407,7 +414,7 @@ def main():
     teacher, teacher_text_src = build_teacher(cfg, args.teacher_checkpoint)
     print(f'  Done in {time.time()-t0:.1f}s')
 
-    print('\n Building student (UETrack / fastitpnt_layer4) ...')
+    print(f'\n Building student (UETrack / {cfg.MODEL.ENCODER.TYPE}) ...')
     t0 = time.time()
     student = build_student(cfg, args.checkpoint)
     print(f'  Done in {time.time()-t0:.1f}s\n')

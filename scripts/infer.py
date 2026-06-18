@@ -15,6 +15,10 @@ Required for every mode:
   --dataset     path to dataset root
   --checkpoint  path to .pth.tar checkpoint
 
+Tracker params (--tracker_param):
+  uetrack_small   — fastitpnt_layer4, 4 experts (default)
+  uetrack_base    — fastitpnt_layer6, 8 experts
+
 Examples:
   python infer.py --mode frames-eval  --dataset /data/val   --checkpoint model.pth.tar
   python infer.py --mode frames-test  --dataset /data/test  --checkpoint model.pth.tar --save_results ./out
@@ -513,7 +517,8 @@ def parse_args():
 
     # Tracker config
     p.add_argument("--tracker_name",  default="uetrack",       help="Tracker name")
-    p.add_argument("--tracker_param", default="uetrack_small", help="Config param name")
+    p.add_argument("--tracker_param", default="uetrack_small",
+                    help="Config param name — one of: uetrack_small, uetrack_base (default: uetrack_small)")
     p.add_argument("--dataset_name",  default="video",
                    help="Dataset label passed to tracker (affects update intervals etc.)")
     p.add_argument("--debug", type=int, default=0, help="Debug level (0=off, 1=visualize)")

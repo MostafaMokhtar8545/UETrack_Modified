@@ -91,7 +91,7 @@ TRAIN:
   TYPE: text_frozen
   ENCODER_MULTIPLIER: 0.1    # Encoder at 0.1× the head LR (protects pretrained backbone)
   BATCH_SIZE: 32
-  EPOCH: 30
+  EPOCH: 22
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
   NUM_WORKER: 3

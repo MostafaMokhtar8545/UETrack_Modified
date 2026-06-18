@@ -51,7 +51,8 @@ def main():
     parser.add_argument("--onnx_model", required=True)
     parser.add_argument("--dataset", required=True)
     parser.add_argument("--manifest", required=True)
-    parser.add_argument("--config", default="uetrack_small")
+    parser.add_argument("--config", default="uetrack_small", choices=["uetrack_small", "uetrack_base"],
+                        help="Config name (default: uetrack_small)")
     parser.add_argument("--split", default="public_lb")
     parser.add_argument("--seq_index", type=int, default=0)
     parser.add_argument("--max_frames", type=int, default=None, help="Limit frames to check")

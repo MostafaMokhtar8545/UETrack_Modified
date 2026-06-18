@@ -19,7 +19,8 @@ def main():
     parser = argparse.ArgumentParser(description="Export UETrack to ONNX")
     parser.add_argument("--checkpoint", required=True, help="Path to .pth.tar checkpoint")
     parser.add_argument("--output", default="./uetrack.onnx", help="Output .onnx path")
-    parser.add_argument("--config", default="uetrack_small", help="Config param name")
+    parser.add_argument("--config", default="uetrack_small", choices=["uetrack_small", "uetrack_base"],
+                        help="Config param name (default: uetrack_small)")
     parser.add_argument("--opset", type=int, default=18, help="ONNX opset version")
     args = parser.parse_args()
 

@@ -15,12 +15,16 @@ Any known dataset flag can be used (--mtc_p1, --mtc_p2, --mtc_p3, --mtc_p4,
 --mtc_frames, --webuav_part1, --webuav_part2, --webuav_part3, --webuav_part4).
 At least one must be provided. Ratios are auto-calculated from sequence counts.
 
+Model config (--model_config):
+    uetrack_small  — fastitpnt_layer4, 4 experts (default)
+    uetrack_base   — fastitpnt_layer6, 8 experts
+
 Debug mode (dry-run):
     python scripts/train.py --mtc_p1 /path --val_dataset /path \\
         --checkpoint ckpt.pth.tar --teacher_checkpoint ckpt.pth.tar --debug
 
 Optional overrides:
-    --seed 42  --lr 1e-4  --epochs 300  --batch_size 16
+    --seed 42  --lr 1e-4  --epochs 300  --batch_size 16  --model_config uetrack_base
 """
 
 import os
@@ -45,7 +49,7 @@ REPO_DIR       = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SAVE_DIR       = os.path.join(os.getcwd(), 'uetrack_finetune')
 
 SCRIPT_NAME    = 'uetrack'
-CONFIG_NAME    = 'uetrack_small'
+CONFIG_NAME    = 'uetrack_small'   # default; overridable via --model_config
 
 STUDENT_CKPT_DIR  = os.path.join(SAVE_DIR, 'checkpoints', 'train', 'uetrack', CONFIG_NAME)
 TEACHER_CKPT_DIR  = os.path.join(SAVE_DIR, 'checkpoints', 'train', 'sutrack', 'sutrack_t224')
@@ -71,7 +75,7 @@ def parse_args():
     # Shared required
     parser.add_argument('--val_dataset',        type=str, required=True)
     parser.add_argument('--checkpoint',         type=str, required=True,
-                        help='Student checkpoint (.pth.tar)')
+                        help='Student checkpoint (.pth.tar) — e.g. uetrack_small_pretrained.pth.tar or uetrack_base_pretrained.pth.tar')
     parser.add_argument('--teacher_checkpoint', type=str, required=True,
                         help='Teacher checkpoint (.pth.tar) — SUTrack')
 
@@ -99,6 +103,11 @@ def parse_args():
     # Fresh start — nuke old epoch checkpoints before staging student ckpt
     parser.add_argument('--fresh', action='store_true',
                         help='Delete previous epoch checkpoints and start training from scratch')
+
+    # Model architecture config
+    parser.add_argument('--model_config', type=str, default='uetrack_small',
+                        choices=['uetrack_small', 'uetrack_base'],
+                        help='Model architecture / experiment config (default: uetrack_small)')
 
     # Auto-package after training
     parser.add_argument('--auto_package', action='store_true',
@@ -367,8 +376,13 @@ def _auto_package(args):
 # ─── Main ──────────────────────────────────────────────────────────────────────
 
 def main():
+    global CONFIG_NAME, STUDENT_CKPT_DIR
     args = parse_args()
     validate_args(args)
+
+    # Resolve model config first — affects STUDENT_CKPT_DIR etc.
+    CONFIG_NAME = args.model_config
+    STUDENT_CKPT_DIR = os.path.join(SAVE_DIR, 'checkpoints', 'train', 'uetrack', CONFIG_NAME)
 
     debug = args.debug
 
@@ -380,6 +394,7 @@ def main():
     for i, (d, r) in enumerate(zip(args.resolved_datasets, display_ratios), start=1):
         print(f'  dataset[{i}]  (ratio {r}): {d}')
     print(f'  val_dataset       : {args.val_dataset}')
+    print(f'  model_config      : {CONFIG_NAME}')
     print(f'  checkpoint        : {args.checkpoint}')
     print(f'  teacher_checkpoint: {args.teacher_checkpoint}')
     print(f'  save_dir          : {SAVE_DIR}')
