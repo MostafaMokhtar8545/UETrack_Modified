@@ -21,7 +21,7 @@ class TrackingSampler(torch.utils.data.Dataset):
 
     def __init__(self, datasets, p_datasets, samples_per_epoch, max_gap,
                  num_search_frames, num_template_frames=1, processing=no_processing, frame_sample_mode='causal',
-                 train_cls=False, pos_prob=0.5, multi_modal_language=False):
+                 train_cls=False, pos_prob=0.5, multi_modal_language=False, fast_motion_sim=None):
         """
         args:
             datasets - List of datasets to be used for training
@@ -54,6 +54,7 @@ class TrackingSampler(torch.utils.data.Dataset):
         self.processing = processing
         self.frame_sample_mode = frame_sample_mode
         self.multi_modal_language = multi_modal_language
+        self.fast_motion_sim = fast_motion_sim if fast_motion_sim is not None else {}
 
     def __len__(self):
         return self.samples_per_epoch
@@ -121,8 +122,14 @@ class TrackingSampler(torch.utils.data.Dataset):
                     template_frame_ids = None
                     search_frame_ids = None
                     gap_increase = 0
-                    # 30% chance: force minimum gap of 50-200 frames to simulate fast motion
-                    min_search_offset = random.randint(50, 200) if random.random() < 0.3 else 1
+                    # Fast-motion simulation: optionally force a large gap between template and search
+                    if self.fast_motion_sim.get('ENABLED', False):
+                        prob = self.fast_motion_sim.get('PROBABILITY', 0.3)
+                        gap_min = min(self.fast_motion_sim.get('GAP_MIN', 50), self.max_gap)
+                        gap_max = min(self.fast_motion_sim.get('GAP_MAX', 200), self.max_gap)
+                        min_search_offset = random.randint(gap_min, gap_max) if random.random() < prob else 1
+                    else:
+                        min_search_offset = 1
 
                     if self.frame_sample_mode == 'causal':
                         # Sample test and train frames in a causal manner, i.e. search_frame_ids > template_frame_ids

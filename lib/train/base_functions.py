@@ -462,6 +462,7 @@ def build_dataloaders(cfg, settings):
         processing=data_processing_train,
         frame_sample_mode=sampler_mode,
         multi_modal_language=settings.multi_modal_language,
+        fast_motion_sim=cfg.DATA.FAST_MOTION_SIM,
     )
 
     train_sampler = (
