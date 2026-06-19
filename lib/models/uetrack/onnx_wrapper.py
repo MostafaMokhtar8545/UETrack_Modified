@@ -98,7 +98,8 @@ class UETrackONNX(nn.Module):
         feature = feature.view(bs, C, self.fx_sz, self.fx_sz)
 
         # Decoder
-        score_map_ctr, size_map, offset_map = self.decoder.get_score_map(feature)
+        # get_score_map returns 5 vals for CenterPredictor (3 useful + 2 raw logits for distillation)
+        score_map_ctr, size_map, offset_map, *_ = self.decoder.get_score_map(feature)
         response = self.output_window * score_map_ctr
         pred_box, conf_score = self.decoder.cal_bbox(
             response, size_map, offset_map, return_score=True)
