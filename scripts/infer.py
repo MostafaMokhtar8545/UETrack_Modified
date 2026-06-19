@@ -618,9 +618,19 @@ def main():
 
     args.checkpoint = resolve_checkpoint(args)
 
+    # Auto-detect .onnx files passed as --checkpoint → switch to ONNX Runtime
+    if args.checkpoint is not None and args.checkpoint.endswith('.onnx'):
+        args.use_onnx = True
+        if args.onnx_model is None:
+            args.onnx_model = args.checkpoint
+        args.checkpoint = None
+
     print(f"\n  Mode       : {args.mode}")
     print(f"  Dataset    : {args.dataset}")
-    print(f"  Checkpoint : {args.checkpoint}\n")
+    if args.use_onnx:
+        print(f"  ONNX model : {args.onnx_model}")
+    else:
+        print(f"  Checkpoint : {args.checkpoint}\n")
 
     step_patch()
     tracker_obj = Tracker(args.tracker_name, args.tracker_param, args.dataset_name)
