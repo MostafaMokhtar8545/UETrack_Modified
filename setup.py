@@ -40,7 +40,7 @@ PACKAGES = [
     'thop',
     'einops',
     'onnxscript',
-    'onnxruntime-gpu',
+    'onnxruntime-gpu>=1.19,<1.27',  # <1.27 needed for CUDA 12 (1.27+ requires CUDA 13)
 ]
 
 
