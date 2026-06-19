@@ -23,6 +23,7 @@ REMOVE_PREFIXES = ['text_encoder']  # interface_text_proj preserved (tiny ~0.2M 
 OUTPUT_DIR = os.path.join(os.getcwd(), 'slim_model')
 OUTPUT_NAME     = 'uetrack_small_slim.pth.tar'  # default; overridden by --config
 KEEP_KEYS = ['epoch', 'net_type', 'net', 'net_info', 'settings']
+SWA_KEYS = ['val_iou']  # optional keys found only in SWA checkpoints
 
 #  Core
 def make_slim(ckpt_path: str, output_path=None):
@@ -40,11 +41,15 @@ def make_slim(ckpt_path: str, output_path=None):
     print(f"Loading: {ckpt_path}")
     ckpt = torch.load(ckpt_path, map_location='cpu', weights_only=False)
 
-    # Validate top-level keys 
+    # 'net' is the only required key — everything else is optional
+    if 'net' not in ckpt:
+        print("Checkpoint has no 'net' key — nothing to slim.")
+        sys.exit(1)
+
     missing = [k for k in KEEP_KEYS if k not in ckpt]
     if missing:
-        print(f"Checkpoint missing expected keys: {missing}")
-        sys.exit(1)
+        print(f"Note: checkpoint missing optional keys: {missing}")
+        print(f"  (SWA checkpoints lack net_info/settings — this is expected)")
 
     #  Strip net sub-keys 
     net = ckpt['net']
@@ -56,8 +61,12 @@ def make_slim(ckpt_path: str, output_path=None):
     print(f"\nNet keys — original: {len(net)}  →  slim: {len(cleaned_net)}")
     print(f"Removed prefixes: {REMOVE_PREFIXES}")
 
-    # Build slim checkpoint 
-    slim_ckpt = {k: ckpt[k] for k in KEEP_KEYS}
+    # Build slim checkpoint from whatever KEEP_KEYS are present
+    slim_ckpt = {k: ckpt[k] for k in KEEP_KEYS if k in ckpt}
+    # Also preserve any SWA-specific keys (val_iou)
+    for k in SWA_KEYS:
+        if k in ckpt:
+            slim_ckpt[k] = ckpt[k]
     slim_ckpt['net'] = cleaned_net
     slim_ckpt['epoch'] = 0  # reset epoch — optimizer is stripped so continued training doesn't make sense
 
