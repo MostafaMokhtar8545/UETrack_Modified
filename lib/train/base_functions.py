@@ -405,8 +405,8 @@ def build_dataloaders(cfg, settings):
     )
 
     # Build augmentation list — all augmentations are config-togglable
+    # Order: geometric/photometric (numpy) → tensor conversion → numeric transforms
     _train_augs = [
-        tfm.ToTensorAndJitter(0.2),
         tfm.RandomHorizontalFlip_Norm(probability=0.5),
     ]
     if cfg.DATA.COLOR_JITTER.ENABLED:
@@ -423,6 +423,7 @@ def build_dataloaders(cfg, settings):
                 max_sigma=cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA,
             )
         )
+    _train_augs.append(tfm.ToTensorAndJitter(0.2))
     _train_augs.append(tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
     transform_train = tfm.Transform(*_train_augs)
 
