@@ -88,9 +88,9 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 0.1    # Encoder at 0.1× the head LR (protects pretrained backbone)
+  ENCODER_MULTIPLIER: 0.2    # Encoder at 0.2× the head LR (slightly more adaptation for base encoder)
   BATCH_SIZE: 32
-  EPOCH: 22
+  EPOCH: 40
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
   NUM_WORKER: 3
@@ -98,8 +98,8 @@ TRAIN:
   PRINT_INTERVAL: 50
   SCHEDULER:
     TYPE: cosine
-  MIN_LR: 0.0
-  WARMUP_EPOCHS: 3
+  MIN_LR: 0.000001
+  WARMUP_EPOCHS: 5
   WEIGHT_DECAY: 0.0001
   DISTILL_ENABLED: True
   TEMPERATURE: 3.0
