@@ -33,6 +33,7 @@ DATA:
     - AERIAL_SOT_VAL
     DATASETS_RATIO:
     - 1
+    FRAME_SAMPLE_FRACTION: 0.2     # Evaluate 20% of frames per sequence, deterministically sampled
   USE_NLP:
     TNL2K: False
     OTB99_LANG: False

@@ -227,6 +227,9 @@ def avg_fps(frame_times):
 def discover_sequences(dataset_path, source):
     """
     Discover all valid sequence subfolders in dataset_path.
+    Sequences are expected in nested layout:
+        <root>/<seq_name>/<seq_name>/annotation + img*.jpg
+
     source='frames': looks for img* files (+ optional annotation file)
     source='video':  looks for a .mp4 file  (+ optional annotation file)
     Returns a list of dicts.
@@ -237,27 +240,32 @@ def discover_sequences(dataset_path, source):
         if not os.path.isdir(seq_path):
             continue
 
-        ann_path = os.path.join(seq_path, "annotation")
+        # Nested: actual content is in seq_name/seq_name/
+        content_path = os.path.join(seq_path, seq_name)
+        if not os.path.isdir(content_path):
+            continue
+
+        ann_path = os.path.join(content_path, "annotation")
         ann_exists = os.path.exists(ann_path)
 
         if source == "frames":
-            frame_files = sorted(f for f in os.listdir(seq_path) if f.startswith("img"))
+            frame_files = sorted(f for f in os.listdir(content_path) if f.startswith("img"))
             if not frame_files:
                 continue
             sequences.append({
                 "name":     seq_name,
-                "path":     seq_path,
+                "path":     content_path,
                 "ann_path": ann_path if ann_exists else None,
             })
 
         elif source == "video":
-            videos = [f for f in os.listdir(seq_path) if f.endswith(".mp4")]
+            videos = [f for f in os.listdir(content_path) if f.endswith(".mp4")]
             if not videos:
                 continue
             sequences.append({
                 "name":       seq_name,
-                "path":       seq_path,
-                "video_path": os.path.join(seq_path, videos[0]),
+                "path":       content_path,
+                "video_path": os.path.join(content_path, videos[0]),
                 "ann_path":   ann_path if ann_exists else None,
             })
 
@@ -522,6 +530,7 @@ def parse_args():
     p.add_argument("--dataset_name",  default="video",
                    help="Dataset label passed to tracker (affects update intervals etc.)")
     p.add_argument("--debug", type=int, default=0, help="Debug level (0=off, 1=visualize)")
+
 
     # Manifest options
     p.add_argument("--manifest",    default=None, help="Path to manifest.json (manifest modes only)")

@@ -192,6 +192,7 @@ cfg.DATA.VAL = edict()
 cfg.DATA.VAL.DATASETS_NAME = ["AERIAL_SOT_VAL"]
 cfg.DATA.VAL.DATASETS_RATIO = [1]
 cfg.DATA.VAL.SAMPLE_PER_EPOCH = 1000
+cfg.DATA.VAL.FRAME_SAMPLE_FRACTION = 1.0   # 1.0 = exhaustive; <1.0 = deterministic subsample
 # DATA.SEARCH
 cfg.DATA.SEARCH = edict()
 cfg.DATA.SEARCH.NUMBER = 1  # number of search region, only support 1 for now.

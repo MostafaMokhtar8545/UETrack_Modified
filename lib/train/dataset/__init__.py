@@ -6,6 +6,7 @@ from .imagenetvid import ImagenetVID
 from .aicdataset import AICDataset
 from .aerial_sot_dataset import AerialSOTDataset
 from .aic_style_dataset import AICStyleDataset
+from .nested_aerial_sot_dataset import NestedAerialSOTDataset
 from .coco import MSCOCO
 from .coco_seq import MSCOCOSeq
 from .got10k_lmdb import Got10k_lmdb

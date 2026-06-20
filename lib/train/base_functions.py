@@ -5,7 +5,7 @@ import os
 
 # datasets related
 from lib.train.dataset import AICDataset
-from lib.train.dataset import AerialSOTDataset, AICStyleDataset
+from lib.train.dataset import AerialSOTDataset, AICStyleDataset, NestedAerialSOTDataset
 from lib.train.dataset import (
     Lasot,
     Got10k,
@@ -114,7 +114,7 @@ def names2datasets(name_list: list, settings, image_loader):
 
         if name == "AERIAL_SOT_VAL":
             datasets.append(
-                AerialSOTDataset(
+                NestedAerialSOTDataset(
                     root=settings.env.aerial_sot_val_path,
                     name="AERIAL_SOT_VAL",
                     image_loader=image_loader,
@@ -518,6 +518,7 @@ def build_val_loader(cfg, settings):
         datasets=names2datasets(cfg.DATA.VAL.DATASETS_NAME, settings, opencv_loader),
         processing=data_processing_val,
         multi_modal_language=settings.multi_modal_language,
+        frame_sample_fraction=cfg.DATA.VAL.FRAME_SAMPLE_FRACTION,
     )
 
     # val is always single-GPU, no shuffle

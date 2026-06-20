@@ -1,15 +1,19 @@
+import math
+import hashlib
+import random
 import torch
 from lib.utils import TensorDict
 
 
 class ExhaustiveValDataset(torch.utils.data.Dataset):
     """
-    Enumerates every (template_frame_0, search_frame_i) pair
-    deterministically for all sequences in the wrapped datasets.
+    Enumerates (template_frame_0, search_frame_i) pairs
+    for all sequences in the wrapped datasets.
 
-    Each sample uses frame 0 as the template and one later visible
-    frame as the search region — covering *all* valid pairs rather
-    than a random subsample.
+    When ``frame_sample_fraction < 1.0`` only a deterministic
+    subset of search frames is kept per sequence.  The subset
+    is reproducible across runs and independent of sequence
+    ordering (hash-seeded per sequence).
 
     Parameters
     ----------
@@ -22,9 +26,14 @@ class ExhaustiveValDataset(torch.utils.data.Dataset):
         If True, zero ``nlp_ids`` and ``nlp_masks`` tensors are added to
         every sample (matching the tracking sampler behaviour when no NLP
         annotation exists).  Default is False.
+    frame_sample_fraction : float, optional
+        Fraction of visible search frames to evaluate per sequence
+        (1.0 = all frames, default).  Subsampling is deterministic
+        using a hash of ``<dataset_name>::<seq_name>`` as the RNG seed.
     """
 
-    def __init__(self, datasets, processing, multi_modal_language=False):
+    def __init__(self, datasets, processing, multi_modal_language=False,
+                 frame_sample_fraction=1.0):
         super().__init__()
         self.datasets = datasets
         self.processing = processing
@@ -42,11 +51,27 @@ class ExhaustiveValDataset(torch.utils.data.Dataset):
                 if n_frames < 2 or not visible[0].item():
                     continue
 
-                for frame_id in range(1, n_frames):
-                    if visible[frame_id].item():
-                        self._samples.append((ds_id, seq_id, 0, frame_id))
+                # Collect all visible search frame indices
+                search_ids = [
+                    fid for fid in range(1, n_frames)
+                    if visible[fid].item()
+                ]
 
-        print(f"[ExhaustiveValDataset] Built {len(self._samples)} pairs across {len(self.datasets)} dataset(s).")
+                # Deterministic subsample when fraction < 1.0
+                if frame_sample_fraction < 1.0 and search_ids:
+                    n_keep = max(1, math.ceil(len(search_ids) * frame_sample_fraction))
+                    # Stable seed: dataset_name + seq_name (sequence-order independent)
+                    seq_name = dataset.sequence_list[seq_id].get('seq_name', str(seq_id))
+                    seed_str = f"{dataset.get_name()}::{seq_name}"
+                    digest = hashlib.sha256(seed_str.encode()).hexdigest()[:16]
+                    rng = random.Random(int(digest, 16))
+                    search_ids = sorted(rng.sample(search_ids, min(n_keep, len(search_ids))))
+
+                for frame_id in search_ids:
+                    self._samples.append((ds_id, seq_id, 0, frame_id))
+
+        print(f"[ExhaustiveValDataset] Built {len(self._samples)} pairs across {len(self.datasets)} dataset(s)"
+              f" (frame_sample_fraction={frame_sample_fraction}).")
         if len(self._samples) == 0:
             print("[ExhaustiveValDataset] WARNING: no valid pairs found — dataset is empty!")
 
