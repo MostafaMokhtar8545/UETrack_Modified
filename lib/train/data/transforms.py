@@ -355,37 +355,6 @@ class RandomHorizontalFlip_Norm(RandomHorizontalFlip):
         return coords
  
 
-class RandomErasing(TransformBase):
-    """Randomly erase a rectangular region from the image.
-
-    Fills the erased region with the mean pixel value of the image
-    to avoid harsh contrast boundaries. Applied independently to
-    each image (different erasing for template vs search).
-    """
-    def __init__(self, probability=0.25, max_erase_area=0.1):
-        super().__init__()
-        self.probability = probability
-        self.max_erase_area = max_erase_area
-
-    def roll(self):
-        return random.random() < self.probability
-
-    def transform_image(self, image, do_erase):
-        if not do_erase:
-            return image
-        h, w = image.shape[:2]
-        # Pick a random rectangle covering up to max_erase_area of image
-        area_ratio = random.random() * self.max_erase_area
-        eh = max(5, int((h * area_ratio) ** 0.5))
-        ew = max(5, int((w * area_ratio) ** 0.5))
-        x = random.randint(0, max(0, w - ew))
-        y = random.randint(0, max(0, h - eh))
-        # Fill with per-channel mean of the image
-        mean_val = image.mean(axis=(0, 1), keepdims=True).astype(image.dtype)
-        image[y:y+eh, x:x+ew] = mean_val
-        return image
-
-
 class ColorJitter(TransformBase):
     """Randomly adjust brightness and contrast of an image.
 

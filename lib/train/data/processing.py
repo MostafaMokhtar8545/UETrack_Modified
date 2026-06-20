@@ -46,7 +46,9 @@ class STARKProcessing(BaseProcessing):
     """
 
     def __init__(self, search_area_factor, output_sz, center_jitter_factor, scale_jitter_factor,
-                 mode='pair', settings=None, *args, **kwargs):
+                 mode='pair', settings=None,
+                 gt_erase_enabled=False, gt_erase_probability=0.25, gt_erase_max_area=0.3,
+                 *args, **kwargs):
         """
         args:
             search_area_factor - The size of the search region  relative to the target size.
@@ -65,6 +67,9 @@ class STARKProcessing(BaseProcessing):
         self.scale_jitter_factor = scale_jitter_factor
         self.mode = mode
         self.settings = settings
+        self.gt_erase_enabled = gt_erase_enabled
+        self.gt_erase_probability = gt_erase_probability
+        self.gt_erase_max_area = gt_erase_max_area
 
     def _get_jittered_box(self, box, mode):
         """ Jitter the input box
@@ -118,6 +123,10 @@ class STARKProcessing(BaseProcessing):
             crops, boxes, att_mask, mask_crops = prutils.jittered_center_crop(data[s + '_images'], jittered_anno,
                                                                               data[s + '_anno'], self.search_area_factor[s],
                                                                               self.output_sz[s], masks=data[s + '_masks'])
+            # GT-constrained random erasing (search only — simulates partial occlusion)
+            if s == 'search' and self.gt_erase_enabled:
+                crops = [prutils.gt_random_erase(c, b, self.gt_erase_max_area, self.gt_erase_probability)
+                         for c, b in zip(crops, boxes)]
             # Apply transforms
             data[s + '_images'], data[s + '_anno'], data[s + '_att'], data[s + '_masks'] = self.transform[s](
                 image=crops, bbox=boxes, att=att_mask, mask=mask_crops, joint=False)
@@ -165,7 +174,9 @@ class SeqTrackProcessing(BaseProcessing):
     """
 
     def __init__(self, search_area_factor, output_sz, center_jitter_factor, scale_jitter_factor,
-                 mode='pair', multi_modal_language=False, settings=None, *args, **kwargs):
+                 mode='pair', multi_modal_language=False, settings=None,
+                 gt_erase_enabled=False, gt_erase_probability=0.25, gt_erase_max_area=0.3,
+                 *args, **kwargs):
         """
         args:
             search_area_factor - The size of the search region  relative to the target size.
@@ -185,6 +196,9 @@ class SeqTrackProcessing(BaseProcessing):
         self.mode = mode
         self.settings = settings
         self.multi_modal_language = multi_modal_language
+        self.gt_erase_enabled = gt_erase_enabled
+        self.gt_erase_probability = gt_erase_probability
+        self.gt_erase_max_area = gt_erase_max_area
 
     def _get_jittered_box(self, box, mode):
         """ Jitter the input box
@@ -240,6 +254,10 @@ class SeqTrackProcessing(BaseProcessing):
                                                                               data[s + '_anno'], self.search_area_factor[s],
                                                                               self.output_sz[s], masks=data[s + '_masks'])
 
+            # GT-constrained random erasing (search only — simulates partial occlusion)
+            if s == 'search' and self.gt_erase_enabled:
+                crops = [prutils.gt_random_erase(c, b, self.gt_erase_max_area, self.gt_erase_probability)
+                         for c, b in zip(crops, boxes)]
 
             # Apply transforms
             data[s + '_images'], data[s + '_anno'], data[s + '_masks'] = self.transform[s](

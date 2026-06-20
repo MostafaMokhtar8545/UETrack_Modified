@@ -1,3 +1,4 @@
+import random
 import torch
 import math
 import cv2 as cv
@@ -294,4 +295,66 @@ def transform_box_to_crop(box: torch.Tensor, crop_box: torch.Tensor, crop_sz: to
         return box_out / crop_sz[0]
     else:
         return box_out
+
+
+def gt_random_erase(crop, bbox_norm, max_area, probability):
+    """Randomly erase a region inside the GT bounding box to simulate occlusion.
+
+    Operates on a single uint8 crop (H, W, 3). The erased region covers a
+    random fraction (0, max_area] of the GT box area with random aspect ratio.
+    The region is filled with random uniform noise [0, 255] per channel.
+
+    Args:
+        crop: np.ndarray (H, W, 3) uint8 — cropped image.
+        bbox_norm: torch.Tensor [x, y, w, h] — GT bbox normalized to [0, 1].
+        max_area: float — max erased area as fraction of GT box area.
+        probability: float — per-image probability of applying the erase.
+
+    Returns:
+        np.ndarray — the (possibly erased) crop.
+    """
+    if random.random() > probability:
+        return crop
+
+    h, w = crop.shape[:2]
+    bx, by, bw, bh = bbox_norm.tolist()
+
+    # Convert normalized bbox to pixel coordinates
+    bx_px = int(bx * w)
+    by_px = int(by * h)
+    bw_px = int(bw * w)
+    bh_px = int(bh * h)
+
+    # Clamp to image bounds
+    bx_px = max(0, bx_px)
+    by_px = max(0, by_px)
+    bw_px = min(w - bx_px, bw_px)
+    bh_px = min(h - by_px, bh_px)
+
+    if bw_px < 5 or bh_px < 5:
+        return crop
+
+    # Pick random area ratio in (0, max_area]
+    area_ratio = random.random() * max_area
+    erase_area = bw_px * bh_px * area_ratio
+
+    # Random aspect ratio for the erase rectangle
+    aspect = random.uniform(0.5, 2.0)
+    erase_h = max(5, int((erase_area * aspect) ** 0.5))
+    erase_w = max(5, int(erase_area / erase_h))
+
+    # Clamp to bbox dimensions
+    erase_w = min(erase_w, bw_px)
+    erase_h = min(erase_h, bh_px)
+
+    # Random position inside the bbox
+    ex = random.randint(0, max(0, bw_px - erase_w))
+    ey = random.randint(0, max(0, bh_px - erase_h))
+
+    # Fill with random uniform noise [0, 255] per channel
+    crop[by_px + ey:by_px + ey + erase_h,
+         bx_px + ex:bx_px + ex + erase_w] = np.random.randint(
+             0, 256, (erase_h, erase_w, 3), dtype=np.uint8)
+
+    return crop
 

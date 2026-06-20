@@ -1,5 +1,6 @@
 DATA:
   MAX_SAMPLE_INTERVAL: 200         # Reduced from 400 — UAV sequences are shorter
+  SAMPLER_MODE: causal             # Forward-in-time sampling (template before search)
   MULTI_MODAL_LANGUAGE: True      # Uses cached zero-text CLIP embedding (no CLIP load needed)
   MULTI_MODAL_VISION: True        # No depth/event modalities
   MEAN:
@@ -45,15 +46,12 @@ DATA:
     ENABLED: False                # Toggle Gaussian blur augmentation
     PROBABILITY: 0.25             # Per-image probability of blur
     MAX_SIGMA: 3.0               # Max blur sigma (kernel size = 2*ceil(2*sigma)+1)
-  RANDOM_ERASING:
-    ENABLED: False                # Toggle RandomErasing augmentation
-    PROBABILITY: 0.25             # Per-image probability of erasing
-    MAX_ERASE_AREA: 0.1           # Max erased area as fraction of image
+  GT_ERASING:
+    ENABLED: True                 # GT-constrained random erasing on search images
+    PROBABILITY: 0.30             # Per-image probability of erasing
+    MAX_ERASE_AREA: 0.40          # Max erased area as fraction of GT bbox
   FAST_MOTION_SIM:
-    ENABLED: False               # False = original behavior (min_id = +1)
-    PROBABILITY: 0.3             # Chance of forcing a large gap (0.0–1.0)
-    GAP_MIN: 50                  # Minimum gap in frames (clamped to MAX_SAMPLE_INTERVAL)
-    GAP_MAX: 200                 # Maximum gap in frames (clamped to MAX_SAMPLE_INTERVAL)
+    ENABLED: False               # Disabled — causal sampler + max_gap provide enough range
 
 MODEL:
   ENCODER:

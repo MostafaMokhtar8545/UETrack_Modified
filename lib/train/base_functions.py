@@ -423,13 +423,6 @@ def build_dataloaders(cfg, settings):
                 max_sigma=cfg.DATA.GAUSSIAN_BLUR.MAX_SIGMA,
             )
         )
-    if cfg.DATA.RANDOM_ERASING.ENABLED:
-        _train_augs.append(
-            tfm.RandomErasing(
-                probability=cfg.DATA.RANDOM_ERASING.PROBABILITY,
-                max_erase_area=cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA,
-            )
-        )
     _train_augs.append(tfm.Normalize(mean=cfg.DATA.MEAN, std=cfg.DATA.STD))
     transform_train = tfm.Transform(*_train_augs)
 
@@ -447,6 +440,9 @@ def build_dataloaders(cfg, settings):
         joint_transform=transform_joint,
         multi_modal_language=settings.multi_modal_language,
         settings=settings,
+        gt_erase_enabled=cfg.DATA.GT_ERASING.ENABLED,
+        gt_erase_probability=cfg.DATA.GT_ERASING.PROBABILITY,
+        gt_erase_max_area=cfg.DATA.GT_ERASING.MAX_ERASE_AREA,
     )
 
     # Train sampler and loader

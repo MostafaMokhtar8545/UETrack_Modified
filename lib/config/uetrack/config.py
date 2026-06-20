@@ -147,11 +147,11 @@ cfg.DATA.USE_NLP.OTB99_LANG = False
 cfg.DATA.USE_NLP.DEPTHTRACK = False
 cfg.DATA.USE_NLP.LASHER = False
 cfg.DATA.USE_NLP.VISEVENT = False
-# DATA.RANDOM_ERASING — RandomErasing augmentation during training
-cfg.DATA.RANDOM_ERASING = edict()
-cfg.DATA.RANDOM_ERASING.ENABLED = False
-cfg.DATA.RANDOM_ERASING.PROBABILITY = 0.25
-cfg.DATA.RANDOM_ERASING.MAX_ERASE_AREA = 0.1
+# DATA.GT_ERASING — GT-constrained random erasing (replaces RandomErasing)
+cfg.DATA.GT_ERASING = edict()
+cfg.DATA.GT_ERASING.ENABLED = False
+cfg.DATA.GT_ERASING.PROBABILITY = 0.25
+cfg.DATA.GT_ERASING.MAX_ERASE_AREA = 0.3
 # DATA.COLOR_JITTER — Brightness/contrast jitter during training
 cfg.DATA.COLOR_JITTER = edict()
 cfg.DATA.COLOR_JITTER.ENABLED = False
