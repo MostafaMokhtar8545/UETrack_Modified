@@ -1,0 +1,3 @@
+DATA:
+  GT_ERASING:
+    ENABLED: False                # Disable GT-constrained erasing
