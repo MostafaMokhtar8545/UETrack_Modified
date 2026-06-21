@@ -95,7 +95,11 @@ class uetrack_pathc(uetrack_opt):
                     + alpha_psr * internal_psr
                 )
         else:
-            if score_max_smooth > self.SCORE_MAX_RECOVERY_THRESH:
+            # Recovery: identical to uetrack_opt (PSR-based)
+            recovery_gap = self.params._eval_recovery_gap
+            recovery_factor = min(self.params.psr_recovery_factor_max, self.params._eval_psr_rel_thresh + recovery_gap)
+            recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
+            if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['currently_lost'] = False
                 recovery_blend = self.params.psr_recovery_blend
                 self.temporal_state['hist_psr'] = (
