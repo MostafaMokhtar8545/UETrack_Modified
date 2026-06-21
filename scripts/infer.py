@@ -324,7 +324,7 @@ def handle_frames_eval(args, tracker_module):
             preds_tracking, times = run_sequence(
                 tracker_module,
                 _iter_from(frame_files, init_frame_idx),
-                gt[init_frame_idx].tolist(),
+                list(gt[init_frame_idx]),
             )
         except Exception as e:
             print(f"  [SKIP] {seq['name']} — run_sequence failed: {e}")
@@ -384,7 +384,7 @@ def handle_frames_test(args, tracker_module):
         try:
             preds_tracking, times = run_sequence(
                 tracker_module, _iter_from_test(frame_files, init_frame_idx),
-                gt[init_frame_idx].tolist(),
+                list(gt[init_frame_idx]),
             )
         except Exception as e:
             print(f"  [SKIP] {seq['name']} — {e}")
