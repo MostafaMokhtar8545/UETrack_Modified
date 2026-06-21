@@ -224,6 +224,11 @@ class uetrack_pathc(uetrack_opt):
                 and (not self.temporal_state['currently_lost'])
                 and is_sharp
             ):
+                print(
+                    f"[Template Update] frame={self.frame_id} "
+                    f"conf={conf_score.item():.3f} psr={internal_psr:.3f} "
+                    f"hist_psr={hist_psr_ref:.3f} sharp={is_sharp}"
+                )
                 z_patch_arr, temp_resize_factor = sample_target(
                     image, self.state,
                     self.params.template_factor,
