@@ -273,4 +273,18 @@ class uetrack_pathc(uetrack_opt):
                 )
                 self.template_anno_list.append(new_anno.to(new_template.device).unsqueeze(0))
                 if len(self.template_anno_list) > self.num_template:
-  
+                      self.template_anno_list.pop(1)
+
+        self.score_map = pred_score_map
+        self._prev_conf = conf_score.item()
+
+        export_state = self.state.copy() if isinstance(self.state, list) else list(self.state)
+
+        if self.params._eval_force_zero and export_force_zero:
+            export_state = list(self.params.lost_export_bbox)
+
+        return {"target_bbox": export_state, "best_score": conf_score}
+
+
+def get_tracker_class():
+    return uetrack_pathc
