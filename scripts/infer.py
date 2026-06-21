@@ -224,12 +224,30 @@ def discover_sequences(dataset_path, source):
     source='frames': looks for img* files (+ optional annotation file)
     source='video':  looks for a .mp4 file  (+ optional annotation file)
     Returns a list of dicts.
+
+    Handles two dataset layouts:
+      Flat  : {dataset}/{seq}/img*.jpg  +  annotation
+      Nested: {dataset}/{seq}/{seq}/img*.jpg  +  annotation   (e.g. unified-sot-val)
     """
     sequences = []
     for seq_name in sorted(os.listdir(dataset_path)):
         seq_path = os.path.join(dataset_path, seq_name)
         if not os.path.isdir(seq_path):
             continue
+
+        # --- resolve actual sequence directory (flat vs nested) ---
+        # Nested layout: category_dir/category_dir/img*  (e.g. Animal2/Animal2/img*)
+        nested_path = os.path.join(seq_path, seq_name)
+        if os.path.isdir(nested_path):
+            # Prefer nested if it actually contains the data files
+            if source == "frames" and any(
+                f.startswith("img") for f in os.listdir(nested_path)
+            ):
+                seq_path = nested_path
+            elif source == "video" and any(
+                f.endswith(".mp4") for f in os.listdir(nested_path)
+            ):
+                seq_path = nested_path
 
         ann_path = os.path.join(seq_path, "annotation")
         ann_exists = os.path.exists(ann_path)
@@ -272,7 +290,49 @@ def handle_frames_eval(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
+
+        # Find first valid init frame: box must be non-zero and large enough.
+        # Some sequences have absent (0,0,0,0) or tiny boxes at frame 0.
+        MIN_BOX_SIDE = 5.0
+        init_frame_idx = None
+        for fi, box in enumerate(gt):
+            if box[2] >= MIN_BOX_SIDE and box[3] >= MIN_BOX_SIDE:
+                init_frame_idx = fi
+                break
+
+        if init_frame_idx is None:
+            print(f"  [SKIP] {seq['name']} — no valid init bbox in annotation")
+            continue
+
+        if init_frame_idx > 0:
+            print(f"  [NOTE] {seq['name']} — init at frame {init_frame_idx} (frame 0 box too small)")
+
+        # Build frame iterator and pad predictions for skipped init frames with zeros
+        frame_files = sorted(
+            os.path.join(seq["path"], f)
+            for f in os.listdir(seq["path"]) if f.startswith("img")
+        )
+
+        def _iter_from(files, start_idx):
+            import cv2
+            for p in files[start_idx:]:
+                img = cv2.imread(p)
+                if img is not None:
+                    yield cv2.cvtColor(img, cv2.COLOR_BGR2RGB)
+
+        try:
+            preds_tracking, times = run_sequence(
+                tracker_module,
+                _iter_from(frame_files, init_frame_idx),
+                gt[init_frame_idx].tolist(),
+            )
+        except Exception as e:
+            print(f"  [SKIP] {seq['name']} — run_sequence failed: {e}")
+            continue
+
+        # Prepend zeros for any frames before init
+        zero_box = [0.0, 0.0, 0.0, 0.0]
+        preds = [zero_box] * init_frame_idx + preds_tracking
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -300,8 +360,37 @@ def handle_frames_test(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
 
+        MIN_BOX_SIDE = 5.0
+        init_frame_idx = next(
+            (fi for fi, b in enumerate(gt) if b[2] >= MIN_BOX_SIDE and b[3] >= MIN_BOX_SIDE),
+            None,
+        )
+        if init_frame_idx is None:
+            print(f"  [SKIP] {seq['name']} — no valid init bbox")
+            continue
+
+        frame_files = sorted(
+            os.path.join(seq["path"], f)
+            for f in os.listdir(seq["path"]) if f.startswith("img")
+        )
+        import cv2 as _cv2
+        def _iter_from_test(files, start):
+            for p in files[start:]:
+                img = _cv2.imread(p)
+                if img is not None:
+                    yield _cv2.cvtColor(img, _cv2.COLOR_BGR2RGB)
+
+        try:
+            preds_tracking, times = run_sequence(
+                tracker_module, _iter_from_test(frame_files, init_frame_idx),
+                gt[init_frame_idx].tolist(),
+            )
+        except Exception as e:
+            print(f"  [SKIP] {seq['name']} — {e}")
+            continue
+
+        preds = [[0.0, 0.0, 0.0, 0.0]] * init_frame_idx + preds_tracking
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
 
