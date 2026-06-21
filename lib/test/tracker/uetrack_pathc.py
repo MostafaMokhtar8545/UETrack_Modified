@@ -9,23 +9,25 @@ from lib.utils.box_ops import clip_box
 
 class uetrack_pathc(uetrack_opt):
     """
-    Path C: score_max-based lost gate.
+    Path C v3: 2-of-3 multi-signal lost gate (PSR + score_max + entropy).
 
-    Replaces the PSR hysteresis gate in uetrack_opt with a simple EMA-smoothed
-    score_max threshold derived from Path B signal ranking (AUC = 0.926).
-
-    Template update logic is identical to uetrack_opt — no changes.
+    Replaces the PSR-only hysteresis gate in uetrack_opt with a consensus
+    vote across three signals from Path B ranking. Requires 2-of-3 to agree
+    before declaring lost. Template update is identical to uetrack_opt.
     """
 
     # --- Tunable constants (Path B thresholds) ---
-    SCORE_MAX_LOST_THRESH     = 0.39   # score_max_smooth < this → declare lost
+    SCORE_MAX_LOST_THRESH     = 0.39   # score_max_smooth < this → vote lost  (AUC 0.926)
+    ENTROPY_LOST_THRESH       = 0.82   # entropy_smooth   > this → vote lost  (AUC 0.901)
+    VOTES_REQUIRED            = 2      # of 3 signals must agree to declare lost
+    SIGNAL_EMA_ALPHA          = 0.35   # EMA smoothing for score_max and entropy
     SCORE_MAX_RECOVERY_THRESH = 0.50   # score_max_smooth > this → recover
-    SCORE_MAX_EMA_ALPHA       = 0.35   # EMA smoothing (~3-frame window)
 
     def initialize(self, image, info: dict):
         result = super().initialize(image, info)
-        # start optimistic so the first frame never triggers a false lost
+        # start optimistic
         self.temporal_state['score_max_smooth'] = 1.0
+        self.temporal_state['entropy_smooth']   = 0.0
         return result
 
     def track(self, image, info: dict = None):
@@ -44,7 +46,7 @@ class uetrack_pathc(uetrack_opt):
         pred_score_map = out_dict['score_map']
         max_conf = torch.max(pred_score_map).item()
 
-        # 2. PSR — kept only for template sharpness gate below
+        # 2. PSR (used for lost vote + template sharpness)
         flat_map  = pred_score_map.view(-1)
         mean_val  = torch.mean(flat_map).item()
         std_val   = torch.std(flat_map).item()
@@ -53,20 +55,40 @@ class uetrack_pathc(uetrack_opt):
         if self.temporal_state['hist_psr'] is None:
             self.temporal_state['hist_psr'] = internal_psr
 
-        # 3. score_max EMA  ← replaces PSR hysteresis gate
-        alpha = self.SCORE_MAX_EMA_ALPHA
-        prev_smooth = self.temporal_state['score_max_smooth']
-        score_max_smooth = alpha * prev_smooth + (1.0 - alpha) * max_conf
+        # 3. score_max EMA
+        alpha = self.SIGNAL_EMA_ALPHA
+        score_max_smooth = (
+            alpha * self.temporal_state['score_max_smooth']
+            + (1.0 - alpha) * max_conf
+        )
         self.temporal_state['score_max_smooth'] = score_max_smooth
+
+        # 4. Entropy EMA (higher = more uncertain)
+        probs = torch.softmax(flat_map, dim=0)
+        raw_entropy = -torch.sum(probs * torch.log(probs + 1e-8)).item()
+        entropy_norm = raw_entropy / math.log(flat_map.numel())
+        entropy_smooth = (
+            alpha * self.temporal_state['entropy_smooth']
+            + (1.0 - alpha) * entropy_norm
+        )
+        self.temporal_state['entropy_smooth'] = entropy_smooth
+
+        # 5. 2-of-3 lost gate
+        drop_threshold = self.temporal_state['hist_psr'] * self.params._eval_psr_rel_thresh
+        abs_min        = self.params._eval_psr_abs_min
+
+        psr_vote   = int(internal_psr    <  drop_threshold or internal_psr < abs_min)
+        score_vote = int(score_max_smooth <  self.SCORE_MAX_LOST_THRESH)
+        entr_vote  = int(entropy_smooth   >  self.ENTROPY_LOST_THRESH)
+        n_votes    = psr_vote + score_vote + entr_vote
 
         export_force_zero = False
 
         if not self.temporal_state['currently_lost']:
-            if score_max_smooth < self.SCORE_MAX_LOST_THRESH:
+            if n_votes >= self.VOTES_REQUIRED:
                 self.temporal_state['currently_lost'] = True
                 export_force_zero = True
             else:
-                # keep hist_psr fresh for the template sharpness check
                 alpha_psr = self.params._eval_alpha_psr
                 self.temporal_state['hist_psr'] = (
                     (1.0 - alpha_psr) * self.temporal_state['hist_psr']
@@ -251,18 +273,4 @@ class uetrack_pathc(uetrack_opt):
                 )
                 self.template_anno_list.append(new_anno.to(new_template.device).unsqueeze(0))
                 if len(self.template_anno_list) > self.num_template:
-                    self.template_anno_list.pop(1)
-
-        self.score_map = pred_score_map
-        self._prev_conf = conf_score.item()
-
-        export_state = self.state.copy() if isinstance(self.state, list) else list(self.state)
-
-        if self.params._eval_force_zero and export_force_zero:
-            export_state = list(self.params.lost_export_bbox)
-
-        return {"target_bbox": export_state, "best_score": conf_score}
-
-
-def get_tracker_class():
-    return uetrack_pathc
+  
