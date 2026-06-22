@@ -104,6 +104,7 @@ cfg.TRAIN.FIX_BN = False
 cfg.TRAIN.SCHEDULER = edict()
 cfg.TRAIN.SCHEDULER.TYPE = "step"
 cfg.TRAIN.SCHEDULER.DECAY_RATE = 0.1
+cfg.TRAIN.SCHEDULER.T_MAX = 0  # 0 = use TRAIN.EPOCH (cosine half-cycle period)
 cfg.TRAIN.WARMUP_EPOCHS = 0
 cfg.TRAIN.MIN_LR = 0.0
 cfg.TRAIN.TYPE = "normal"  # normal, peft, fft, text_frozen

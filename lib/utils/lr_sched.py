@@ -41,7 +41,8 @@ class CosineWarmUp:
             lr_base = lr_max * next_epoch / warmup_epochs
         else:
             t_cur = next_epoch - warmup_epochs - 1
-            t_max = cfg.TRAIN.EPOCH - warmup_epochs
+            t_max_raw = cfg.TRAIN.SCHEDULER.get('T_MAX', 0) or cfg.TRAIN.EPOCH
+            t_max = t_max_raw - warmup_epochs
             if t_max <= 0:
                 # No cosine phase — use min LR
                 lr_base = lr_min
@@ -65,7 +66,8 @@ class CosineWarmUp:
             lr_base = lr_max * epoch / warmup_epochs
         else:
             t_cur = epoch - warmup_epochs - 1
-            t_max = self.cfg.TRAIN.EPOCH - warmup_epochs
+            t_max_raw = self.cfg.TRAIN.SCHEDULER.get('T_MAX', 0) or self.cfg.TRAIN.EPOCH
+            t_max = t_max_raw - warmup_epochs
             if t_max <= 0:
                 lr_base = lr_min
             else:
