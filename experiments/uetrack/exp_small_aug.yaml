@@ -1,0 +1,19 @@
+# Experiment: Small model + augmentation (color jitter + Gaussian blur, no random erasing)
+#
+# Enables photometric and blur augmentations on the basic small config.
+# GT_ERASING disabled (no random erasing).
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp_small_aug.yaml
+#
+DATA:
+  COLOR_JITTER:
+    ENABLED: True
+  GAUSSIAN_BLUR:
+    ENABLED: True
+  GT_ERASING:
+    ENABLED: False

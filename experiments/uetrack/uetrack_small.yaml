@@ -1,5 +1,5 @@
 DATA:
-  MAX_SAMPLE_INTERVAL: 200         # Reduced from 400 — UAV sequences are shorter
+  MAX_SAMPLE_INTERVAL: 400
   SAMPLER_MODE: causal             # Forward-in-time sampling (template before search)
   MULTI_MODAL_LANGUAGE: True      # Uses cached zero-text CLIP embedding (no CLIP load needed)
   MULTI_MODAL_VISION: True        # No depth/event modalities
@@ -47,7 +47,7 @@ DATA:
     PROBABILITY: 0.25             # Per-image probability of blur
     MAX_SIGMA: 3.0               # Max blur sigma (kernel size = 2*ceil(2*sigma)+1)
   GT_ERASING:
-    ENABLED: True                 # GT-constrained random erasing on search images
+    ENABLED: False                 # GT-constrained random erasing disabled
     PROBABILITY: 0.30             # Per-image probability of erasing
     MAX_ERASE_AREA: 0.40          # Max erased area as fraction of GT bbox
   FAST_MOTION_SIM:
@@ -88,9 +88,9 @@ MODEL:
 
 TRAIN:
   TYPE: text_frozen
-  ENCODER_MULTIPLIER: 0.1    # Encoder at 0.1× the head LR (protects pretrained backbone)
+  ENCODER_MULTIPLIER: 0.2    # Encoder at 0.2× the head LR (matches base config)
   BATCH_SIZE: 32
-  EPOCH: 22
+  EPOCH: 20
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
   NUM_WORKER: 3
@@ -98,8 +98,9 @@ TRAIN:
   PRINT_INTERVAL: 50
   SCHEDULER:
     TYPE: cosine
-  MIN_LR: 0.0
-  WARMUP_EPOCHS: 3
+    T_MAX: 25
+  MIN_LR: 0.000001
+  WARMUP_EPOCHS: 5
   WEIGHT_DECAY: 0.0001
   # Distillation settings
   DISTILL_ENABLED: True                # activate distillation (False = silence teacher)
