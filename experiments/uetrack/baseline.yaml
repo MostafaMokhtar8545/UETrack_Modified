@@ -2,7 +2,8 @@ DATA:
   GT_ERASING:
     ENABLED: False
 TRAIN:
-  EPOCH: 20          # stop after 20 epochs
+  EPOCH: 20
   WARMUP_EPOCHS: 5
+  SAMPLE_PER_EPOCH: 60000
   SCHEDULER:
-    T_MAX: 25        # cosine still decays over original 20 post-warmup epochs
+    T_MAX: 25
