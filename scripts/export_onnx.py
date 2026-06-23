@@ -105,6 +105,7 @@ def main():
         dynamic_axes=None,
         opset_version=args.opset,
         do_constant_folding=True,
+        size_threshold=float('inf'),
     )
     for name, t in zip(
         ["score_map", "pred_box", "size_map", "offset_map", "conf_score"], pt_out
