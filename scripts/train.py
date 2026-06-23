@@ -36,6 +36,7 @@ import glob
 import argparse
 import re
 import warnings
+import yaml
 warnings.filterwarnings("ignore", message="TypedStorage is deprecated")
 
 # ─── Ensure scripts/ is on sys.path for shared module imports ────────────────────
@@ -261,6 +262,22 @@ def patch_local_file(val_dataset, datasets, names, dry_run=False):
 
 # ─── Config Overrides (in-memory, no file mutation) ────────────────────────────
 
+def _experiment_yaml_has_ratios(exp_path):
+    """Check if the experiment YAML defines its own DATA.TRAIN.DATASETS_RATIO."""
+    if not exp_path or not os.path.exists(exp_path):
+        return False
+    try:
+        with open(exp_path) as f:
+            exp_cfg = yaml.safe_load(f)
+        if not isinstance(exp_cfg, dict):
+            return False
+        data = exp_cfg.get('DATA', {})
+        train = data.get('TRAIN', {}) if isinstance(data, dict) else {}
+        return 'DATASETS_RATIO' in train
+    except Exception:
+        return False
+
+
 def build_config_overrides(args, staged_teacher):
     """
     Build an overrides dict from CLI args (no file mutation).
@@ -278,17 +295,25 @@ def build_config_overrides(args, staged_teacher):
     # Build direct value overrides from CLI args
     dataset_names = args.resolved_names
     auto_ratios = _calculate_ratios(dataset_names, args.resolved_ratios)
+
+    # If the experiment YAML defines its own DATASETS_RATIO, use those instead
+    exp_has_ratios = _experiment_yaml_has_ratios(args.experiment)
+
     values = {
         'DATA': {
             'TRAIN': {
                 'DATASETS_NAME': dataset_names,
-                'DATASETS_RATIO': auto_ratios,
             }
         },
         'TRAIN': {
             'TEACHER_PATH': staged_teacher,
         },
     }
+
+    if exp_has_ratios:
+        print(f'   DATASETS_RATIO → from experiment YAML (auto-calc skipped: {auto_ratios})')
+    else:
+        values['DATA']['TRAIN']['DATASETS_RATIO'] = auto_ratios
 
     if args.lr is not None:
         values['TRAIN']['LR'] = args.lr

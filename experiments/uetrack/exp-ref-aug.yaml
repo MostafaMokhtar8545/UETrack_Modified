@@ -1,0 +1,24 @@
+# Experiment: Reference baseline with augmentation enabled (rerun of exp_small_aug)
+#
+# Enables color jitter + Gaussian blur at default strength.
+# GT_ERASING disabled.
+# Scheduler: 30 epochs, T_MAX=35, warmup=5 (from uetrack_small.yaml)
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --mtc_p2 /path --mtc_p3 /path --mtc_p4 /path \
+#     --mtc_frames /path \
+#     --webuav_part1 /path --webuav_part2 /path --webuav_part3 /path --webuav_part4 /path \
+#     --youtube /path \
+#     --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp-ref-aug.yaml
+#
+DATA:
+  COLOR_JITTER:
+    ENABLED: True
+  GAUSSIAN_BLUR:
+    ENABLED: True
+  GT_ERASING:
+    ENABLED: False

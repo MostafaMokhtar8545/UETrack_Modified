@@ -1,0 +1,52 @@
+# Experiment 2: YouTube/Frames oversampling (1.5x)
+#
+# Same augmentation as exp-small-aug (color jitter + gaussian blur, defaults).
+# Dataset ratios for MTC_SOT_FRAMES and YOUTUBE are multiplied by 1.5:
+#   - MTC_SOT_FRAMES: 91 x 1.5 = 137
+#   - YOUTUBE: 6 x 1.5 = 9
+# All other datasets keep their auto-ratios (proportional to sequence count).
+#
+# The ratios must be passed in registry order:
+#   1. MTC_SOT_P1     (79)
+#   2. MTC_SOT_P2     (60)
+#   3. MTC_SOT_P3     (39)
+#   4. MTC_SOT_P4     (65)
+#   5. MTC_SOT_FRAMES (137)
+#   6. WEBUAV_PART1   (83)
+#   7. WEBUAV_PART2   (84)
+#   8. WEBUAV_PART3   (85)
+#   9. WEBUAV_PART4   (84)
+#  10. YOUTUBE        (9)
+#
+# Scheduler: 30 epochs, T_MAX=35, warmup=5 (from uetrack_small.yaml)
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --mtc_p2 /path --mtc_p3 /path --mtc_p4 /path \
+#     --mtc_frames /path \
+#     --webuav_part1 /path --webuav_part2 /path --webuav_part3 /path --webuav_part4 /path \
+#     --youtube /path \
+#     --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp2-yt-upsample.yaml
+#
+DATA:
+  COLOR_JITTER:
+    ENABLED: True
+  GAUSSIAN_BLUR:
+    ENABLED: True
+  GT_ERASING:
+    ENABLED: False
+  TRAIN:
+    DATASETS_RATIO:
+      - 79
+      - 60
+      - 39
+      - 65
+      - 137
+      - 83
+      - 84
+      - 85
+      - 84
+      - 9

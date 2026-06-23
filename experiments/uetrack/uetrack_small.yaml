@@ -90,7 +90,7 @@ TRAIN:
   TYPE: text_frozen
   ENCODER_MULTIPLIER: 0.2    # Encoder at 0.2× the head LR (matches base config)
   BATCH_SIZE: 32
-  EPOCH: 20
+  EPOCH: 30
   GRAD_CLIP_NORM: 0.1
   LR: 0.00002
   NUM_WORKER: 3
@@ -98,7 +98,7 @@ TRAIN:
   PRINT_INTERVAL: 50
   SCHEDULER:
     TYPE: cosine
-    T_MAX: 25
+    T_MAX: 35
   MIN_LR: 0.000001
   WARMUP_EPOCHS: 5
   WEIGHT_DECAY: 0.0001
