@@ -1,0 +1,14 @@
+# Experiment: Small model + weight decay 1e-3
+#
+# 10x increase from 1e-4. Aggressive regularization to test
+# if stronger weight decay reduces the overfitting gap.
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp_small_wd.yaml
+#
+TRAIN:
+  WEIGHT_DECAY: 0.001
