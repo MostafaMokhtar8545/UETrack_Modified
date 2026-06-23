@@ -90,7 +90,10 @@ def main():
     except Exception as e:
         print(f"    [SKIP] diagnostic failed: {e}")
 
-    # Export
+    import onnx
+
+    # Export to a temporary path first (may create .onnx.data alongside)
+    tmp_output = args.output + ".tmp"
     print(f"\nExporting to {args.output} ...")
     print(f"  template: {list(template.shape)}  search: {list(search.shape)}")
     with torch.no_grad():
@@ -99,14 +102,21 @@ def main():
     torch.onnx.export(
         wrapper,
         (template, search, template_anno),
-        args.output,
+        tmp_output,
         input_names=["template", "search", "template_anno"],
         output_names=["score_map", "pred_box", "size_map", "offset_map", "conf_score"],
         dynamic_axes=None,
         opset_version=args.opset,
         do_constant_folding=True,
-        size_threshold=float('inf'),
     )
+
+    # Consolidate external data into a single .onnx file
+    onnx_model = onnx.load(tmp_output)
+    onnx.save(onnx_model, args.output, save_as_external_data=False)
+    os.remove(tmp_output)
+    data_file = tmp_output + ".data"
+    if os.path.exists(data_file):
+        os.remove(data_file)
     for name, t in zip(
         ["score_map", "pred_box", "size_map", "offset_map", "conf_score"], pt_out
     ):
