@@ -1,0 +1,15 @@
+# Experiment: Small model + half LR and half encoder multiplier
+#
+# LR: 2e-5 → 1e-5
+# ENCODER_MULTIPLIER: 0.2 → 0.1
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp_small_half_lr.yaml
+#
+TRAIN:
+  LR: 0.00001
+  ENCODER_MULTIPLIER: 0.1
