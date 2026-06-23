@@ -22,13 +22,15 @@ class uetrack_pathc(uetrack_opt):
     Template update is identical to uetrack_opt.
     """
 
-    CG_WINDOW     = 10    # rolling window size (frames)
+    CG_WINDOW      = 20   # rolling window size (frames)
     CG_LOST_THRESH = 0.65  # declare lost when score_max < 65% of recent average
     CG_WARMUP      = 10   # frames before CG gate activates; PSR gate used until then
+    MIN_RECOVERY_FRAMES = 5  # consecutive frames above PSR recovery threshold to exit lost
 
     def initialize(self, image, info: dict):
         result = super().initialize(image, info)
         self.temporal_state['score_max_buffer'] = []
+        self.temporal_state['recovery_count']   = 0
         return result
 
     def track(self, image, info: dict = None):
@@ -89,7 +91,7 @@ class uetrack_pathc(uetrack_opt):
                     + alpha_psr * internal_psr
                 )
         else:
-            # Recovery — identical to uetrack_opt
+            # Recovery — same PSR condition as uetrack_opt + MIN_RECOVERY_FRAMES guard
             recovery_gap    = self.params._eval_recovery_gap
             recovery_factor = min(
                 self.params.psr_recovery_factor_max,
@@ -98,13 +100,27 @@ class uetrack_pathc(uetrack_opt):
             recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
 
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
-                self.temporal_state['currently_lost'] = False
-                recovery_blend = self.params.psr_recovery_blend
-                self.temporal_state['hist_psr'] = (
-                    (1.0 - recovery_blend) * self.temporal_state['hist_psr']
-                    + recovery_blend * internal_psr
-                )
+                self.temporal_state['recovery_count'] += 1
+                if self.temporal_state['recovery_count'] >= self.MIN_RECOVERY_FRAMES:
+                    # Enough consecutive good frames — actually recover
+                    self.temporal_state['currently_lost'] = False
+                    self.temporal_state['recovery_count'] = 0
+                    recovery_blend = self.params.psr_recovery_blend
+                    self.temporal_state['hist_psr'] = (
+                        (1.0 - recovery_blend) * self.temporal_state['hist_psr']
+                        + recovery_blend * internal_psr
+                    )
+                else:
+                    # Still counting — stay lost
+                    export_force_zero = True
+                    alpha_leak = self.params.psr_lost_alpha_leak
+                    self.temporal_state['hist_psr'] = (
+                        (1.0 - alpha_leak) * self.temporal_state['hist_psr']
+                        + alpha_leak * internal_psr
+                    )
             else:
+                # Recovery condition broken — reset counter
+                self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
                 alpha_leak = self.params.psr_lost_alpha_leak
                 self.temporal_state['hist_psr'] = (
@@ -264,29 +280,4 @@ class uetrack_pathc(uetrack_opt):
 
                 self.template_list.append(new_template)
                 if len(self.template_list) > self.num_template:
-                    self.template_list.pop(1)
-
-                new_anno = transform_image_to_crop(
-                    torch.tensor(self.state),
-                    torch.tensor(self.state),
-                    temp_resize_factor,
-                    torch.Tensor([self.params.template_size, self.params.template_size]),
-                    normalize=True,
-                )
-                self.template_anno_list.append(new_anno.to(new_template.device).unsqueeze(0))
-                if len(self.template_anno_list) > self.num_template:
-                      self.template_anno_list.pop(1)
-
-        self.score_map = pred_score_map
-        self._prev_conf = conf_score.item()
-
-        export_state = self.state.copy() if isinstance(self.state, list) else list(self.state)
-
-        if self.params._eval_force_zero and export_force_zero:
-            export_state = list(self.params.lost_export_bbox)
-
-        return {"target_bbox": export_state, "best_score": conf_score}
-
-
-def get_tracker_class():
-    return uetrack_pathc
+                    self.t
