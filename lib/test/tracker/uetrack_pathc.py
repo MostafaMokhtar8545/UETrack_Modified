@@ -59,11 +59,15 @@ class uetrack_pathc(uetrack_opt):
             self.temporal_state['hist_psr'] = internal_psr
 
         # 3. Certainty Gain (CG) — rolling normalised score_max
+        cg_window      = getattr(self.params, 'cg_window',      self.CG_WINDOW)
+        cg_warmup      = getattr(self.params, 'cg_warmup',      self.CG_WARMUP)
+        cg_lost_thresh = getattr(self.params, 'cg_lost_thresh', self.CG_LOST_THRESH)
+
         buf = self.temporal_state['score_max_buffer']
         if not self.temporal_state['currently_lost']:
             # Only update buffer while tracking (not during absence)
             buf.append(max_conf)
-            if len(buf) > self.CG_WINDOW:
+            if len(buf) > cg_window:
                 buf.pop(0)
         rolling_mean = sum(buf) / len(buf) if buf else max_conf
         CG = min(1.0, max_conf / (rolling_mean + 1e-8))
@@ -73,9 +77,9 @@ class uetrack_pathc(uetrack_opt):
         export_force_zero = False
 
         if not self.temporal_state['currently_lost']:
-            if len(buf) >= self.CG_WARMUP:
+            if len(buf) >= cg_warmup:
                 # CG gate active
-                declare_lost = CG < self.CG_LOST_THRESH
+                declare_lost = CG < cg_lost_thresh
             else:
                 # Warm-up: fall back to PSR gate identical to uetrack_opt
                 drop_threshold = self.temporal_state['hist_psr'] * self.params._eval_psr_rel_thresh
@@ -99,9 +103,10 @@ class uetrack_pathc(uetrack_opt):
             )
             recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
 
+            min_recovery_frames = getattr(self.params, 'min_recovery_frames', self.MIN_RECOVERY_FRAMES)
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['recovery_count'] += 1
-                if self.temporal_state['recovery_count'] >= self.MIN_RECOVERY_FRAMES:
+                if self.temporal_state['recovery_count'] >= min_recovery_frames:
                     # Enough consecutive good frames — actually recover
                     self.temporal_state['currently_lost'] = False
                     self.temporal_state['recovery_count'] = 0

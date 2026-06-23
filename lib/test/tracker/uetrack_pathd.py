@@ -62,7 +62,7 @@ class uetrack_pathd(uetrack_opt):
             self.temporal_state['hist_psr'] = internal_psr
 
         # 3. score_max EMA
-        alpha = self.SIGNAL_EMA_ALPHA
+        alpha = getattr(self.params, 'signal_ema_alpha', self.SIGNAL_EMA_ALPHA)
         score_max_smooth = (
             alpha * self.temporal_state['score_max_smooth']
             + (1.0 - alpha) * max_conf
@@ -86,17 +86,24 @@ class uetrack_pathd(uetrack_opt):
         entr_bad  = float(max(0.0, min(1.0, entropy_smooth)))
 
         # 6. Weighted loss score
+        w_psr       = getattr(self.params, 'w_psr',       self.W_PSR)
+        w_score_max = getattr(self.params, 'w_score_max', self.W_SCORE_MAX)
+        w_entropy   = getattr(self.params, 'w_entropy',   self.W_ENTROPY)
+        lost_threshold = getattr(self.params, 'lost_threshold', self.LOST_THRESHOLD)
+
+        # Normalise weights so they always sum to 1 (robust to Optuna sampling)
+        w_sum = w_psr + w_score_max + w_entropy + 1e-8
         weighted_loss = (
-            self.W_PSR       * psr_bad
-            + self.W_SCORE_MAX * score_bad
-            + self.W_ENTROPY   * entr_bad
+            (w_psr / w_sum)       * psr_bad
+            + (w_score_max / w_sum) * score_bad
+            + (w_entropy / w_sum)   * entr_bad
         )
 
         abs_min = self.params._eval_psr_abs_min
         export_force_zero = False
 
         if not self.temporal_state['currently_lost']:
-            if weighted_loss > self.LOST_THRESHOLD:
+            if weighted_loss > lost_threshold:
                 self.temporal_state['currently_lost'] = True
                 self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
@@ -115,9 +122,10 @@ class uetrack_pathd(uetrack_opt):
             )
             recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
 
+            min_recovery_frames = getattr(self.params, 'min_recovery_frames', self.MIN_RECOVERY_FRAMES)
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
                 self.temporal_state['recovery_count'] += 1
-                if self.temporal_state['recovery_count'] >= self.MIN_RECOVERY_FRAMES:
+                if self.temporal_state['recovery_count'] >= min_recovery_frames:
                     self.temporal_state['currently_lost'] = False
                     self.temporal_state['recovery_count'] = 0
                     recovery_blend = self.params.psr_recovery_blend
