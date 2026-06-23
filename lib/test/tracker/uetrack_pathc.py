@@ -8,26 +8,27 @@ from lib.utils.box_ops import clip_box
 
 class uetrack_pathc(uetrack_opt):
     """
-    Path C v6: uetrack_opt PSR-only lost gate + MIN_RECOVERY_FRAMES guard.
+    Path C v7: CG (Certainty Gain) lost gate + uetrack_opt recovery.
 
-    Lost declaration is identical to uetrack_opt (PSR relative threshold).
-    Recovery is identical to uetrack_opt BUT requires the PSR recovery
-    condition to hold for MIN_RECOVERY_FRAMES consecutive frames before
-    actually exiting lost state. This prevents premature recovery caused
-    by single-frame PSR spikes from distractors during absence.
+    ONLY change from uetrack_opt: lost declaration uses Certainty Gain
+    instead of PSR relative threshold. CG = score_max / rolling_mean(score_max)
+    over the last CG_WINDOW frames. Fires lost when CG drops below CG_LOST_THRESH,
+    meaning score collapsed relative to the sequence's own recent normal level.
 
-    Diagnostic showed mean recovery lag of -40.1 frames (tracker exits
-    lost 40 frames too early on average). This change addresses that.
+    This removes the need to tune an absolute threshold — one relative
+    threshold works across all sequences regardless of their base confidence.
 
+    Recovery is identical to uetrack_opt (PSR relative threshold).
     Template update is identical to uetrack_opt.
     """
 
-    # Require PSR recovery condition to hold this many frames in a row
-    MIN_RECOVERY_FRAMES = 5
+    CG_WINDOW     = 20    # rolling window size (frames)
+    CG_LOST_THRESH = 0.65  # declare lost when score_max < 65% of recent average
+    CG_WARMUP      = 10   # frames before CG gate activates; PSR gate used until then
 
     def initialize(self, image, info: dict):
         result = super().initialize(image, info)
-        self.temporal_state['recovery_count'] = 0
+        self.temporal_state['score_max_buffer'] = []
         return result
 
     def track(self, image, info: dict = None):
@@ -46,7 +47,7 @@ class uetrack_pathc(uetrack_opt):
         pred_score_map = out_dict['score_map']
         max_conf = torch.max(pred_score_map).item()
 
-        # 2. PSR — identical to uetrack_opt
+        # 2. PSR — needed for recovery (identical to uetrack_opt)
         flat_map  = pred_score_map.view(-1)
         mean_val  = torch.mean(flat_map).item()
         std_val   = torch.std(flat_map).item()
@@ -55,16 +56,31 @@ class uetrack_pathc(uetrack_opt):
         if self.temporal_state['hist_psr'] is None:
             self.temporal_state['hist_psr'] = internal_psr
 
-        # 3. Lost gate — identical to uetrack_opt
-        drop_threshold = self.temporal_state['hist_psr'] * self.params._eval_psr_rel_thresh
-        abs_min        = self.params._eval_psr_abs_min
+        # 3. Certainty Gain (CG) — rolling normalised score_max
+        buf = self.temporal_state['score_max_buffer']
+        if not self.temporal_state['currently_lost']:
+            # Only update buffer while tracking (not during absence)
+            buf.append(max_conf)
+            if len(buf) > self.CG_WINDOW:
+                buf.pop(0)
+        rolling_mean = sum(buf) / len(buf) if buf else max_conf
+        CG = min(1.0, max_conf / (rolling_mean + 1e-8))
 
+        # 4. Lost gate: CG-based (warm-up falls back to PSR)
+        abs_min = self.params._eval_psr_abs_min
         export_force_zero = False
 
         if not self.temporal_state['currently_lost']:
-            if internal_psr < drop_threshold or internal_psr < abs_min:
+            if len(buf) >= self.CG_WARMUP:
+                # CG gate active
+                declare_lost = CG < self.CG_LOST_THRESH
+            else:
+                # Warm-up: fall back to PSR gate identical to uetrack_opt
+                drop_threshold = self.temporal_state['hist_psr'] * self.params._eval_psr_rel_thresh
+                declare_lost = internal_psr < drop_threshold or internal_psr < abs_min
+
+            if declare_lost:
                 self.temporal_state['currently_lost'] = True
-                self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
             else:
                 alpha_psr = self.params._eval_alpha_psr
@@ -73,8 +89,8 @@ class uetrack_pathc(uetrack_opt):
                     + alpha_psr * internal_psr
                 )
         else:
-            # Recovery condition — identical to uetrack_opt
-            recovery_gap = self.params._eval_recovery_gap
+            # Recovery — identical to uetrack_opt
+            recovery_gap    = self.params._eval_recovery_gap
             recovery_factor = min(
                 self.params.psr_recovery_factor_max,
                 self.params._eval_psr_rel_thresh + recovery_gap
@@ -82,27 +98,13 @@ class uetrack_pathc(uetrack_opt):
             recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
 
             if internal_psr > recovery_threshold and internal_psr >= abs_min:
-                self.temporal_state['recovery_count'] += 1
-                if self.temporal_state['recovery_count'] >= self.MIN_RECOVERY_FRAMES:
-                    # Only recover after N consecutive frames above threshold
-                    self.temporal_state['currently_lost'] = False
-                    self.temporal_state['recovery_count'] = 0
-                    recovery_blend = self.params.psr_recovery_blend
-                    self.temporal_state['hist_psr'] = (
-                        (1.0 - recovery_blend) * self.temporal_state['hist_psr']
-                        + recovery_blend * internal_psr
-                    )
-                else:
-                    # Still counting — stay lost this frame
-                    export_force_zero = True
-                    alpha_leak = self.params.psr_lost_alpha_leak
-                    self.temporal_state['hist_psr'] = (
-                        (1.0 - alpha_leak) * self.temporal_state['hist_psr']
-                        + alpha_leak * internal_psr
-                    )
+                self.temporal_state['currently_lost'] = False
+                recovery_blend = self.params.psr_recovery_blend
+                self.temporal_state['hist_psr'] = (
+                    (1.0 - recovery_blend) * self.temporal_state['hist_psr']
+                    + recovery_blend * internal_psr
+                )
             else:
-                # Recovery condition broken — reset counter
-                self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
                 alpha_leak = self.params.psr_lost_alpha_leak
                 self.temporal_state['hist_psr'] = (
