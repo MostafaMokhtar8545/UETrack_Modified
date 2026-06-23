@@ -1,4 +1,3 @@
-import math
 import torch
 import torch.nn.functional as F
 
@@ -9,35 +8,26 @@ from lib.utils.box_ops import clip_box
 
 class uetrack_pathc(uetrack_opt):
     """
-    Path C v5: weighted-sum lost gate (PSR + score_max + entropy).
+    Path C v6: uetrack_opt PSR-only lost gate + MIN_RECOVERY_FRAMES guard.
 
-    Each signal is normalised to [0=good, 1=bad] then combined using
-    weights derived from Path B ROC-AUC scores. A single threshold on
-    the weighted sum replaces both per-signal thresholds and voting.
+    Lost declaration is identical to uetrack_opt (PSR relative threshold).
+    Recovery is identical to uetrack_opt BUT requires the PSR recovery
+    condition to hold for MIN_RECOVERY_FRAMES consecutive frames before
+    actually exiting lost state. This prevents premature recovery caused
+    by single-frame PSR spikes from distractors during absence.
 
-    Path B AUC:  score_max=0.926  PSR=0.920  entropy=0.901
-    Normalised weights: w_score=0.337  w_psr=0.335  w_entropy=0.328
+    Diagnostic showed mean recovery lag of -40.1 frames (tracker exits
+    lost 40 frames too early on average). This change addresses that.
 
-    Template update and recovery are identical to uetrack_opt.
+    Template update is identical to uetrack_opt.
     """
 
-    # Weights from Path B AUC (normalised so they sum to 1)
-    W_SCORE_MAX = 0.337   # score_max AUC 0.926
-    W_PSR       = 0.335   # PSR       AUC 0.920
-    W_ENTROPY   = 0.328   # entropy   AUC 0.901
-
-    # Single combined threshold — tune this to trade off C2/C3
-    LOST_THRESHOLD     = 0.72   # weighted_loss > this → declare lost
-    RECOVERY_THRESHOLD = 0.55   # weighted_loss < this → recover
-
-    SIGNAL_EMA_ALPHA = 0.35     # EMA smoothing for score_max and entropy
+    # Require PSR recovery condition to hold this many frames in a row
+    MIN_RECOVERY_FRAMES = 5
 
     def initialize(self, image, info: dict):
         result = super().initialize(image, info)
-        # start optimistic (low loss score)
-        self.temporal_state['score_max_smooth'] = 1.0
-        self.temporal_state['entropy_smooth']   = 0.0
-        self.temporal_state['weighted_loss']    = 0.0
+        self.temporal_state['recovery_count'] = 0
         return result
 
     def track(self, image, info: dict = None):
@@ -56,7 +46,7 @@ class uetrack_pathc(uetrack_opt):
         pred_score_map = out_dict['score_map']
         max_conf = torch.max(pred_score_map).item()
 
-        # 2. PSR (also used for template sharpness gate)
+        # 2. PSR — identical to uetrack_opt
         flat_map  = pred_score_map.view(-1)
         mean_val  = torch.mean(flat_map).item()
         std_val   = torch.std(flat_map).item()
@@ -65,46 +55,16 @@ class uetrack_pathc(uetrack_opt):
         if self.temporal_state['hist_psr'] is None:
             self.temporal_state['hist_psr'] = internal_psr
 
-        # 3. score_max EMA
-        alpha = self.SIGNAL_EMA_ALPHA
-        score_max_smooth = (
-            alpha * self.temporal_state['score_max_smooth']
-            + (1.0 - alpha) * max_conf
-        )
-        self.temporal_state['score_max_smooth'] = score_max_smooth
-
-        # 4. Entropy EMA
-        probs = torch.softmax(flat_map, dim=0)
-        raw_entropy = -torch.sum(probs * torch.log(probs + 1e-8)).item()
-        entropy_norm = raw_entropy / math.log(flat_map.numel())
-        entropy_smooth = (
-            alpha * self.temporal_state['entropy_smooth']
-            + (1.0 - alpha) * entropy_norm
-        )
-        self.temporal_state['entropy_smooth'] = entropy_smooth
-
-        # 5. Normalise each signal to [0=good, 1=bad]
-        #    PSR:       high = good  →  bad = 1 - clip(psr / hist_psr, 0, 1)
-        #    score_max: high = good  →  bad = 1 - score_max_smooth
-        #    entropy:   high = bad   →  bad = entropy_smooth
-        hist_ref = self.temporal_state['hist_psr'] + self.params.psr_eps
-        psr_bad   = float(max(0.0, min(1.0, 1.0 - internal_psr / hist_ref)))
-        score_bad = float(max(0.0, min(1.0, 1.0 - score_max_smooth)))
-        entr_bad  = float(max(0.0, min(1.0, entropy_smooth)))
-
-        # 6. Weighted loss score
-        weighted_loss = (
-            self.W_PSR       * psr_bad
-            + self.W_SCORE_MAX * score_bad
-            + self.W_ENTROPY   * entr_bad
-        )
-        self.temporal_state['weighted_loss'] = weighted_loss
+        # 3. Lost gate — identical to uetrack_opt
+        drop_threshold = self.temporal_state['hist_psr'] * self.params._eval_psr_rel_thresh
+        abs_min        = self.params._eval_psr_abs_min
 
         export_force_zero = False
 
         if not self.temporal_state['currently_lost']:
-            if weighted_loss > self.LOST_THRESHOLD:
+            if internal_psr < drop_threshold or internal_psr < abs_min:
                 self.temporal_state['currently_lost'] = True
+                self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
             else:
                 alpha_psr = self.params._eval_alpha_psr
@@ -113,14 +73,36 @@ class uetrack_pathc(uetrack_opt):
                     + alpha_psr * internal_psr
                 )
         else:
-            if weighted_loss < self.RECOVERY_THRESHOLD:
-                self.temporal_state['currently_lost'] = False
-                recovery_blend = self.params.psr_recovery_blend
-                self.temporal_state['hist_psr'] = (
-                    (1.0 - recovery_blend) * self.temporal_state['hist_psr']
-                    + recovery_blend * internal_psr
-                )
+            # Recovery condition — identical to uetrack_opt
+            recovery_gap = self.params._eval_recovery_gap
+            recovery_factor = min(
+                self.params.psr_recovery_factor_max,
+                self.params._eval_psr_rel_thresh + recovery_gap
+            )
+            recovery_threshold = self.temporal_state['hist_psr'] * recovery_factor
+
+            if internal_psr > recovery_threshold and internal_psr >= abs_min:
+                self.temporal_state['recovery_count'] += 1
+                if self.temporal_state['recovery_count'] >= self.MIN_RECOVERY_FRAMES:
+                    # Only recover after N consecutive frames above threshold
+                    self.temporal_state['currently_lost'] = False
+                    self.temporal_state['recovery_count'] = 0
+                    recovery_blend = self.params.psr_recovery_blend
+                    self.temporal_state['hist_psr'] = (
+                        (1.0 - recovery_blend) * self.temporal_state['hist_psr']
+                        + recovery_blend * internal_psr
+                    )
+                else:
+                    # Still counting — stay lost this frame
+                    export_force_zero = True
+                    alpha_leak = self.params.psr_lost_alpha_leak
+                    self.temporal_state['hist_psr'] = (
+                        (1.0 - alpha_leak) * self.temporal_state['hist_psr']
+                        + alpha_leak * internal_psr
+                    )
             else:
+                # Recovery condition broken — reset counter
+                self.temporal_state['recovery_count'] = 0
                 export_force_zero = True
                 alpha_leak = self.params.psr_lost_alpha_leak
                 self.temporal_state['hist_psr'] = (
