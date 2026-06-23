@@ -22,7 +22,7 @@ class uetrack_pathc(uetrack_opt):
     Template update is identical to uetrack_opt.
     """
 
-    CG_WINDOW     = 20    # rolling window size (frames)
+    CG_WINDOW     = 10    # rolling window size (frames)
     CG_LOST_THRESH = 0.65  # declare lost when score_max < 65% of recent average
     CG_WARMUP      = 10   # frames before CG gate activates; PSR gate used until then
 
