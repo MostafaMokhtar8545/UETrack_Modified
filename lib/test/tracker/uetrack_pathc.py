@@ -27,8 +27,8 @@ class uetrack_pathc(uetrack_opt):
     W_ENTROPY   = 0.328   # entropy   AUC 0.901
 
     # Single combined threshold — tune this to trade off C2/C3
-    LOST_THRESHOLD     = 0.55   # weighted_loss > this → declare lost
-    RECOVERY_THRESHOLD = 0.35   # weighted_loss < this → recover
+    LOST_THRESHOLD     = 0.72   # weighted_loss > this → declare lost
+    RECOVERY_THRESHOLD = 0.55   # weighted_loss < this → recover
 
     SIGNAL_EMA_ALPHA = 0.35     # EMA smoothing for score_max and entropy
 
