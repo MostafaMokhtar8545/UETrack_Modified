@@ -227,8 +227,9 @@ def avg_fps(frame_times):
 def discover_sequences(dataset_path, source):
     """
     Discover all valid sequence subfolders in dataset_path.
-    Sequences are expected in nested layout:
-        <root>/<seq_name>/<seq_name>/annotation + img*.jpg
+    Supports both nested and flat layouts:
+        Nested: <root>/<seq_name>/<seq_name>/annotation + img*.jpg
+        Flat:   <root>/<seq_name>/annotation + img*.jpg
 
     source='frames': looks for img* files (+ optional annotation file)
     source='video':  looks for a .mp4 file  (+ optional annotation file)
@@ -240,13 +241,18 @@ def discover_sequences(dataset_path, source):
         if not os.path.isdir(seq_path):
             continue
 
-        # Nested: actual content is in seq_name/seq_name/
+        # Try nested layout first (seq_name/seq_name/), fall back to flat
         content_path = os.path.join(seq_path, seq_name)
         if not os.path.isdir(content_path):
-            continue
+            content_path = seq_path
 
-        ann_path = os.path.join(content_path, "annotation")
-        ann_exists = os.path.exists(ann_path)
+        # Locate annotation: try annotation, annotation.txt, then {seq_name}.txt
+        ann_path = None
+        for candidate in ("annotation", "annotation.txt", f"{seq_name}.txt"):
+            candidate_path = os.path.join(content_path, candidate)
+            if os.path.exists(candidate_path):
+                ann_path = candidate_path
+                break
 
         if source == "frames":
             frame_files = sorted(f for f in os.listdir(content_path) if f.startswith("img"))
@@ -255,7 +261,7 @@ def discover_sequences(dataset_path, source):
             sequences.append({
                 "name":     seq_name,
                 "path":     content_path,
-                "ann_path": ann_path if ann_exists else None,
+                "ann_path": ann_path,
             })
 
         elif source == "video":
@@ -266,7 +272,7 @@ def discover_sequences(dataset_path, source):
                 "name":       seq_name,
                 "path":       content_path,
                 "video_path": os.path.join(content_path, videos[0]),
-                "ann_path":   ann_path if ann_exists else None,
+                "ann_path":   ann_path,
             })
 
     return sequences
