@@ -278,6 +278,19 @@ def discover_sequences(dataset_path, source):
     return sequences
 
 
+def _strip_zero_first(gt, frame_iter):
+    """If first annotation is zeros (0,0,0,0), drop it and skip the first frame.
+
+    Returns the stripped annotation list. If the entire annotation is zeros,
+    returns an empty list (caller should skip the sequence).
+    """
+    while len(gt) > 1 and all(v == 0.0 for v in gt[0]):
+        print("  [NOTE] First annotation is zeros — skipping first frame")
+        next(frame_iter, None)
+        gt = gt[1:]
+    return gt
+
+
 #  Mode handlers
 def handle_frames_eval(args, tracker_module):
     sequences = discover_sequences(args.dataset, "frames")
@@ -292,7 +305,12 @@ def handle_frames_eval(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
+        frame_iter = iter_frames_from_dir(seq["path"])
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq['name']} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -320,7 +338,12 @@ def handle_frames_test(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_dir(seq["path"]), gt[0])
+        frame_iter = iter_frames_from_dir(seq["path"])
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq['name']} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -346,11 +369,12 @@ def handle_video_eval(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(
-            tracker_module,
-            iter_frames_from_video(seq["video_path"], n_frames=len(gt)),
-            gt[0]
-        )
+        frame_iter = iter_frames_from_video(seq["video_path"], n_frames=len(gt))
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq['name']} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -378,7 +402,12 @@ def handle_video_test(args, tracker_module):
             continue
 
         gt = load_annotation(seq["ann_path"])
-        preds, times = run_sequence(tracker_module, iter_frames_from_video(seq["video_path"]), gt[0])
+        frame_iter = iter_frames_from_video(seq["video_path"])
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq['name']} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -437,11 +466,12 @@ def handle_manifest_eval(args, tracker_module):
             print(f"  [SKIP] {seq_id} — annotation not found")
             continue
 
-        preds, times = run_sequence(
-            tracker_module,
-            iter_frames_from_video(video_path, n_frames=meta["n_frames"]),
-            gt[0]
-        )
+        frame_iter = iter_frames_from_video(video_path, n_frames=meta["n_frames"])
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq_id} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
@@ -480,11 +510,12 @@ def handle_manifest_test(args, tracker_module):
             print(f"  [SKIP] {seq_id} — annotation not found (needed for init bbox)")
             continue
 
-        preds, times = run_sequence(
-            tracker_module,
-            iter_frames_from_video(video_path, n_frames=meta["n_frames"]),
-            gt[0]
-        )
+        frame_iter = iter_frames_from_video(video_path, n_frames=meta["n_frames"])
+        gt = _strip_zero_first(gt, frame_iter)
+        if not gt:
+            print(f"  [SKIP] {seq_id} — all-zero annotations")
+            continue
+        preds, times = run_sequence(tracker_module, frame_iter, gt[0])
 
         fps = avg_fps(times)
         total_frames += len(times[1:]);  total_time += sum(times[1:])
