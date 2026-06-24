@@ -167,8 +167,8 @@ def generate_csv(results_dir, manifest, output_csv):
 
 #  Frame iterators
 def iter_frames_from_dir(seq_path):
-    """Yield RGB frames from a folder of img* files in sorted order."""
-    frame_files = sorted(f for f in os.listdir(seq_path) if f.startswith("img"))
+    """Yield RGB frames from a folder of img* or frame_* files in sorted order."""
+    frame_files = sorted(f for f in os.listdir(seq_path) if f.startswith(("img", "frame")))
     for fname in frame_files:
         bgr = cv2.imread(os.path.join(seq_path, fname))
         if bgr is None:
@@ -255,7 +255,7 @@ def discover_sequences(dataset_path, source):
                 break
 
         if source == "frames":
-            frame_files = sorted(f for f in os.listdir(content_path) if f.startswith("img"))
+            frame_files = sorted(f for f in os.listdir(content_path) if f.startswith(("img", "frame")))
             if not frame_files:
                 continue
             sequences.append({
