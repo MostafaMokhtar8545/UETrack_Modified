@@ -24,8 +24,9 @@ DATASET_REGISTRY = [
     {'flag': 'webuav_part2', 'keyword': None,         'name': 'WEBUAV_PART2',     'seq': 84,  'key': 'webuav_part2_path',  'task_index': 0, 'use_nlp': False, 'help': 'Path to WebUAV Subset Clean Random Part 02'},
     {'flag': 'webuav_part3', 'keyword': None,         'name': 'WEBUAV_PART3',     'seq': 85,  'key': 'webuav_part3_path',  'task_index': 0, 'use_nlp': False, 'help': 'Path to WebUAV Subset Clean Random Part 03'},
     {'flag': 'webuav_part4', 'keyword': None,         'name': 'WEBUAV_PART4',     'seq': 84,  'key': 'webuav_part4_path',  'task_index': 0, 'use_nlp': False, 'help': 'Path to WebUAV Subset Clean Random Part 04'},
-    # YouTube SOT dataset
+    # YouTube SOT datasets
     {'flag': 'youtube',      'keyword': None,         'name': 'YOUTUBE',          'seq': 6,   'key': 'youtube_path',      'task_index': 0, 'use_nlp': False, 'help': 'Path to YouTube SOT dataset (6 sequences)'},
+    {'flag': 'youtube2',     'keyword': None,         'name': 'YOUTUBE2',         'seq': 42,  'key': 'youtube2_path',     'task_index': 0, 'use_nlp': False, 'help': 'Path to YouTube2 SOT dataset (42 sequences, annotation named after sequence folder)'},
 ]
 
 # Derived mappings (single source of truth)
