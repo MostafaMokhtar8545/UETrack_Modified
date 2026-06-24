@@ -1,7 +1,9 @@
-# Experiment: Small model + augmentation (light) — same aug as exp_small_aug but lighter training
+# Experiment: Small model + light augmentation (toned-down color jitter + blur)
 #
-# Same augmentations as exp_small_aug (color jitter + Gaussian blur, no random erasing)
-# but with fewer epochs (20) and shorter cosine T_max (25) for lighter/quicker runs.
+# Same aug types as exp_small_aug but with gentler parameters:
+#   color jitter: 0.1 (vs 0.2)
+#   blur prob:    0.15 (vs 0.25)
+#   blur sigma:   2.0  (vs 3.0)
 #
 # Usage:
 #   python scripts/train.py \
@@ -13,12 +15,11 @@
 DATA:
   COLOR_JITTER:
     ENABLED: True
+    BRIGHTNESS: 0.1
+    CONTRAST: 0.1
   GAUSSIAN_BLUR:
     ENABLED: True
+    PROBABILITY: 0.15
+    MAX_SIGMA: 2.0
   GT_ERASING:
     ENABLED: False
-
-TRAIN:
-  EPOCH: 20
-  SCHEDULER:
-    T_MAX: 25

@@ -2,6 +2,7 @@
 #
 # Enables photometric and blur augmentations on the basic small config.
 # GT_ERASING disabled (no random erasing).
+# EPOCH=20, T_MAX=25 for lighter/quicker runs.
 #
 # Usage:
 #   python scripts/train.py \
@@ -17,3 +18,8 @@ DATA:
     ENABLED: True
   GT_ERASING:
     ENABLED: False
+
+TRAIN:
+  EPOCH: 20
+  SCHEDULER:
+    T_MAX: 25
