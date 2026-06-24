@@ -1,0 +1,24 @@
+# Experiment: Small model + augmentation (light) — same aug as exp_small_aug but lighter training
+#
+# Same augmentations as exp_small_aug (color jitter + Gaussian blur, no random erasing)
+# but with fewer epochs (20) and shorter cosine T_max (25) for lighter/quicker runs.
+#
+# Usage:
+#   python scripts/train.py \
+#     --mtc_p1 /path --val_dataset /path \
+#     --checkpoint checkpoints/uetrack_small_pretrained.pth.tar \
+#     --teacher_checkpoint checkpoints/sutrack_base.pth.tar \
+#     --experiment experiments/uetrack/exp_small_aug_lite.yaml
+#
+DATA:
+  COLOR_JITTER:
+    ENABLED: True
+  GAUSSIAN_BLUR:
+    ENABLED: True
+  GT_ERASING:
+    ENABLED: False
+
+TRAIN:
+  EPOCH: 20
+  SCHEDULER:
+    T_MAX: 25
