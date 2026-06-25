@@ -27,6 +27,9 @@ class UETrack(BaseTracker):
                 model_path = os.path.join(ckpt_dir, f'{config_name}.onnx')
             self.ort = ort.InferenceSession(model_path, providers=['CUDAExecutionProvider'])
             self.network = None
+            # Cached CPU copies of template tensors (avoids GPU→CPU copy per frame)
+            self._template_np = None
+            self._template_anno_np = None
             print(f'[UETrack] ONNX Runtime enabled — {model_path}')
         else:
             network = build_uetrack_inference(params.cfg)
@@ -121,6 +124,11 @@ class UETrack(BaseTracker):
         self.template_anno_list = [prev_box_crop.to(template.device).unsqueeze(0)]
         self.frame_id = 0
 
+        if self.use_onnx:
+            # Cache CPU copies — template never changes when num_template=1
+            self._template_np = self.template_list[0].cpu().numpy()
+            self._template_anno_np = self.template_anno_list[0].cpu().numpy()
+
         # language information
         if self.multi_modal_language:
             if self.use_nlp:
@@ -140,7 +148,10 @@ class UETrack(BaseTracker):
         self.frame_id += 1
         x_patch_arr, resize_factor = sample_target(image, self.state, self.params.search_factor,
                                                    output_sz=self.params.search_size)
-        search = self.preprocessor.process(x_patch_arr)
+        if self.use_onnx:
+            search = self.preprocessor.process_cpu(x_patch_arr)
+        else:
+            search = self.preprocessor.process(x_patch_arr)
         if self.multi_modal_vision and (search.size(1) == 3):
             search = torch.cat((search, search), axis=1)
 
@@ -149,9 +160,9 @@ class UETrack(BaseTracker):
                 ort_out = self.ort.run(
                     ['score_map', 'pred_box', 'size_map', 'offset_map', 'conf_score'],
                     {
-                        'template': self.template_list[0].cpu().numpy(),
-                        'search': search.cpu().numpy(),
-                        'template_anno': self.template_anno_list[0].cpu().numpy(),
+                        'template': self._template_np,
+                        'search': search.numpy(),
+                        'template_anno': self._template_anno_np,
                     },
                 )
                 pred_box = torch.from_numpy(ort_out[1]).cuda().squeeze(0)  # (4,)

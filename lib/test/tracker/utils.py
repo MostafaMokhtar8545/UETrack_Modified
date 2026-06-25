@@ -26,6 +26,18 @@ class Preprocessor(object):
         img_tensor_norm = ((img_tensor / 255.0) - mean) / std  # (1,3,H,W)
         return img_tensor_norm
 
+    def process_cpu(self, img_arr: np.ndarray):
+        """Process image patch on CPU — avoids GPU transfer for ONNX path."""
+        if img_arr.shape[-1] == 6:
+            mean = self.mm_mean.cpu()
+            std = self.mm_std.cpu()
+        else:
+            mean = self.mean.cpu()
+            std = self.std.cpu()
+        img_tensor = torch.tensor(img_arr).float().permute((2,0,1)).unsqueeze(dim=0)
+        img_tensor_norm = ((img_tensor / 255.0) - mean) / std  # (1,3,H,W)
+        return img_tensor_norm
+
 
 def sample_target(im, target_bb, search_area_factor, output_sz=None):
     """ Extracts a square crop centered at target_bb box, of area search_area_factor^2 times target_bb area
