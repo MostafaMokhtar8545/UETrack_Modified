@@ -636,7 +636,13 @@ def resolve_checkpoint(args):
         print(f'\n  [swa] No SWA checkpoint found in {ckpt_dir}')
         print(f'  [swa] Falling back to standard auto-discover...')
 
-    # Auto-discover: look for the best checkpoint from the last training run
+    # Auto-discover: prefer ONNX (from --auto_package), then .pth.tar best/last
+    onnx_candidates = sorted(_glob.glob(os.path.join(ckpt_dir, '*.onnx')))
+    if onnx_candidates:
+        ckpt = onnx_candidates[-1]
+        print(f"\n  [auto] No --checkpoint given — using ONNX: {ckpt}")
+        return ckpt
+
     # Prefer global-best, then window-best (highest IoU), then last epoch
     candidates = sorted(_glob.glob(os.path.join(ckpt_dir, 'best_ep*.pth.tar')))
     if not candidates:
