@@ -41,6 +41,7 @@ PACKAGES = [
     'einops',
     'onnxscript',
     'onnxruntime-gpu>=1.19,<1.27',  # <1.27 needed for CUDA 12 (1.27+ requires CUDA 13)
+    'gdown',
 ]
 
 
